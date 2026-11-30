@@ -59,4 +59,8 @@ Az előnézet a `http://localhost:3000/launcher/` címen nyílik meg. A böngés
 
 Az alapértelmezett háttér egy körülbelül 28 KiB-os, 1280×720-as JPEG. A téma átmeneteihez nem szükséges videódekóder vagy élő elmosás. Az ikonok keretszínéhez a kód kis mintavászonról olvas, így a képfeldolgozás nem foglal csempénként teljes ikonméretű vásznat. A Duna Glass a csempékhez külön állandó kompozitálási réteget sem kér.
 
+A csomagok SHA-256 ellenőrzése sikeres. Az IPK-k belső jegyzékeiben a megfelelő alkalmazásazonosító, felbontás és No-root szolgáltatás szerepel. A visszaállításhoz mellékelt eredeti Home csomagok és a Home Helper ellenőrző összege megegyezik a v1.31.0 kiadásban közzétett értékekkel.
+
+Chromiumban a lefordított Home felület 1280×720 és 1920×1080 méreten is átment a téma, a magyar feliratok, a nyilakkal és mutatóval végzett fókuszálás, a szimulált alkalmazásindítás, valamint egy saját fotó alkalmazásának és újratöltés utáni megőrzésének tesztjén. A témamotor, a rácsgeometria, a háttérkép-kezelés és a régi webOS-motorhoz fordított webes kód célzott tesztjei is sikeresek.
+
 Fizikai LG tévé nélkül az IPK telepítése, az alkalmazások indítása, a Home gomb átirányítása, a fizikai Magic Remote működése, a telefonos háttérképátvitel, a készenléti viselkedés és a készüléken mért indulási idő és memóriahasználat külön ellenőrzést igényel. A rendszerüzenetek, az alkalmazásnevek és a külső kiadási megjegyzések nyelvét az LG vagy a tartalomszolgáltató határozza meg.
