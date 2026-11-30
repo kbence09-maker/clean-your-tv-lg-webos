@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "themeApiVersion": 1,
+  "id": "builtin:duna-glass",
+  "title": "Duna Glass",
+  "description": "Duna Glass pairs a luminous blue horizon with a translucent app grid.",
+  "author": {
+    "name": "Duna Glass contributors",
+    "url": "https://github.com/Razdva122/clean-your-tv-lg-webos"
+  },
+  "themeVersion": "1.0.0",
+  "layout": {
+    "preset": "dock-grid",
+    "columns": 5,
+    "spacingScale": 1,
+    "textScale": 1,
+    "focusScale": 1.1,
+    "allowColumnOverride": true,
+    "inputs": "menu",
+    "weather": {
+      "formats": [
+        "text"
+      ],
+      "scale": 1,
+      "padding": 0,
+      "icons": "fill"
+    }
+  },
+  "defaults": {
+    "wallpaperAssetId": "wallpaper",
+    "dim": 0,
+    "accent": "#a8e3ff"
+  },
+  "assets": [
+    {
+      "id": "wallpaper",
+      "path": "assets/wallpaper-df57b86df20066f05ff35613e96321470fdb09400cd663cd21801fe0dd41fdef.jpg",
+      "mediaType": "image/jpeg",
+      "width": 1280,
+      "height": 720,
+      "size": 27780,
+      "sha256": "df57b86df20066f05ff35613e96321470fdb09400cd663cd21801fe0dd41fdef"
+    },
+    {
+      "id": "preview",
+      "path": "assets/preview-b174085d8eebf503350fc537a005435d5dcc3d523b884051fc83742d719a87dc.jpg",
+      "mediaType": "image/jpeg",
+      "width": 960,
+      "height": 540,
+      "size": 17489,
+      "sha256": "b174085d8eebf503350fc537a005435d5dcc3d523b884051fc83742d719a87dc"
+    }
+  ],
+  "previewAssetId": "preview",
+  "license": {
+    "identifier": "MIT",
+    "textPath": "documents/0-f7080ed37e14fa85c46912b7e01ad214cccbe66f7f8c2d605ca28a6247f22852.txt",
+    "creditsPath": "documents/1-6e70c62e535f1f3507c3325fa6e27d890bffba32bbc498b056a2ab29824ba8f1.txt"
+  },
+  "source": {
+    "repository": "https://github.com/razdva122/clean-your-tv-lg-webos",
+    "commit": "11da42a5d2e886f6ac7533837a56a887fbc91414"
+  },
+  "requires": {
+    "minimumHomeVersion": "1.23.1",
+    "capabilities": [
+      "weather-v1",
+      "input-placement-v1"
+    ]
+  },
+  "rules": {
+    "path": "rules/18fe85a868f08c17b7b8bb6a194df73fc1b2923d46fc637927549229a6c37e32.json",
+    "size": 6799,
+    "sha256": "18fe85a868f08c17b7b8bb6a194df73fc1b2923d46fc637927549229a6c37e32"
+  },
+  "documents": [
+    {
+      "path": "documents/0-f7080ed37e14fa85c46912b7e01ad214cccbe66f7f8c2d605ca28a6247f22852.txt",
+      "size": 1264,
+      "sha256": "f7080ed37e14fa85c46912b7e01ad214cccbe66f7f8c2d605ca28a6247f22852"
+    },
+    {
+      "path": "documents/1-6e70c62e535f1f3507c3325fa6e27d890bffba32bbc498b056a2ab29824ba8f1.txt",
+      "size": 122,
+      "sha256": "6e70c62e535f1f3507c3325fa6e27d890bffba32bbc498b056a2ab29824ba8f1"
+    }
+  ]
+}

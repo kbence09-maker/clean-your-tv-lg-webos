@@ -43,6 +43,23 @@
       "digest": "d5b50a2b05e485f3c1cb086d27fb44dc33dbdfd3dd97ca80e3c53ba823ac7071"
     },
     {
+      "packageSize": 56073,
+      "has4k": false,
+      "hasVideo": false,
+      "id": "builtin:duna-glass",
+      "title": "Duna Glass",
+      "version": "1.0.0",
+      "builtin": true,
+      "description": "Duna Glass pairs a luminous blue horizon with a translucent app grid.",
+      "author": "Duna Glass contributors",
+      "license": "MIT",
+      "preview": "themes/duna-glass/assets/preview-b174085d8eebf503350fc537a005435d5dcc3d523b884051fc83742d719a87dc.jpg",
+      "credits": "themes/duna-glass/documents/1-6e70c62e535f1f3507c3325fa6e27d890bffba32bbc498b056a2ab29824ba8f1.txt",
+      "licenseFile": "themes/duna-glass/documents/0-f7080ed37e14fa85c46912b7e01ad214cccbe66f7f8c2d605ca28a6247f22852.txt",
+      "url": "themes/duna-glass/cytv-theme.json",
+      "digest": "8c6bd308be220306155dc9626f9a4ec0f951cf8fe2d423674d0621e3f850f8b3"
+    },
+    {
       "packageSize": 4100749,
       "has4k": true,
       "hasVideo": false,

@@ -244,8 +244,8 @@ body.scrolled header {
 /* Classic tiles are their own layers: the focus zoom then repaints one tile instead of
    4K tiles of the whole grid. These layers are unscaled at rest (the card zoom paints
    inside them, and input tiles only scale during their FLIP), so text stays sharp. */
-#homeSurface[data-layout='dock-grid'] #tiles .item,
-#homeSurface[data-layout='dock-grid'] .input-tile {
+#homeSurface[data-layout='dock-grid']:not(.ctv-compact-dock) #tiles .item,
+#homeSurface[data-layout='dock-grid']:not(.ctv-compact-dock) .input-tile {
   will-change: transform;
 }
 .item.dock .name {

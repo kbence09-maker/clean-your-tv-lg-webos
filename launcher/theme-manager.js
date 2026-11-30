@@ -46,7 +46,8 @@
     themeWallpaperPreview(false);
     classic();
     try {
-      localStorage.removeItem(choiceKey);
+      if (root.CYTV_HOME_DEFAULTS) persist(active);
+      else localStorage.removeItem(choiceKey);
       localStorage.removeItem(trialKey);
     } catch (_) {}
     notice = error || 'Theme recovery: Classic restored';
@@ -54,7 +55,13 @@
   }
   function selection() {
     var raw = localStorage.getItem(choiceKey);
-    if (raw === null) return { id: 'builtin:classic', title: 'Classic' };
+    if (raw === null)
+      return (
+        (root.CYTV_HOME_DEFAULTS && root.CYTV_HOME_DEFAULTS.theme) || {
+          id: 'builtin:classic',
+          title: 'Classic'
+        }
+      );
     var s = JSON.parse(raw);
     if (
       !s ||

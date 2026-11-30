@@ -14,6 +14,13 @@
       "version": "1.4.0",
       "url": "themes/ribbon/cytv-theme.json",
       "digest": "d5b50a2b05e485f3c1cb086d27fb44dc33dbdfd3dd97ca80e3c53ba823ac7071"
+    },
+    {
+      "id": "builtin:duna-glass",
+      "title": "Duna Glass",
+      "version": "1.0.0",
+      "url": "themes/duna-glass/cytv-theme.json",
+      "digest": "8c6bd308be220306155dc9626f9a4ec0f951cf8fe2d423674d0621e3f850f8b3"
     }
   ]
 }

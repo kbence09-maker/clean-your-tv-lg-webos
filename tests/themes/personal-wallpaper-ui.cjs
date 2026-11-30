@@ -38,6 +38,9 @@ const { chromium, stage, fs, path } = require('./browser.cjs'),
         viewport: { width: 1280, height: 720 },
         locale: 'en-US'
       });
+      await page.addInitScript(() =>
+        localStorage.setItem('tvhome.language', 'en')
+      );
       const errors = [];
       page.on('pageerror', (e) => errors.push(e.message));
       await page.route(/^https:/, (r) => r.abort());

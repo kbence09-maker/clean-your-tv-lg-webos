@@ -53,7 +53,7 @@ ROOT_HOME_FILES = (
 )
 LAUNCHER_FILES = ROOT_HOME_FILES + (
     'config.js', 'fonts/outfit.ttf', 'helper-control.js', 'icon.png', 'largeIcon.png',
-    'native-bootstrap.js', 'profile-bootstrap.js', 'renewal-panel.css', 'renewal-panel.js',
+    'hu-locales.js', 'native-bootstrap.js', 'profile-bootstrap.js', 'renewal-panel.css', 'renewal-panel.js',
     'update-panel.js', 'user-data.js',
 )
 ROOT_UI_FILES = (

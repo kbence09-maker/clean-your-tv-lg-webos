@@ -27,6 +27,8 @@
     { code: 'zh-Hans', name: '简体中文' },
     { code: 'zh-Hant', name: '繁體中文' }
   ];
+  if (root.CYTV_HOME_DEFAULTS)
+    languages.splice(9, 0, { code: 'hu', name: 'Magyar' });
   function normalize(value) {
     var parts = String(value || '')
         .split('.')[0]
@@ -65,6 +67,10 @@
   function resolve() {
     var p = preference();
     if (p !== 'auto') return p;
+    var editionLanguage = normalize(
+      root.CYTV_HOME_DEFAULTS && root.CYTV_HOME_DEFAULTS.language
+    );
+    if (editionLanguage) return editionLanguage;
     if (systemLanguage) return normalize(systemLanguage) || 'en';
     var nav = root.navigator || {},
       choices =

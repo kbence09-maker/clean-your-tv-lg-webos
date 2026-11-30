@@ -28,6 +28,15 @@ const base = process.env.PREVIEW_URL || 'http://127.0.0.1:8876';
         });
         const page = await context.newPage(),
           errors = [];
+        // Exercise automatic system-locale resolution independently of the edition default.
+        await page.route('**/launcher/config.js', async (route) => {
+          const response = await route.fetch();
+          const body = await response.text();
+          await route.fulfill({
+            response,
+            body: body + '\nwindow.CYTV_HOME_DEFAULTS.language = null;'
+          });
+        });
         page.on('pageerror', (e) => errors.push(e.message));
         page.on('response', (r) => {
           if (r.status() >= 400 && r.url().includes('/fonts/'))

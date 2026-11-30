@@ -44,14 +44,15 @@
     layoutGeometry,
     ribbonStart = 0,
     ribbonWheelTime = 0;
-  function updateGeometry(columns, preset, ribbon) {
+  function updateGeometry(columns, preset, ribbon, compactDock) {
     layoutPreset = preset || 'dock-grid';
     ribbonStart = 0;
     layoutGeometry = HomeLayout.geometry(
       layoutPreset,
       columns,
       ribbon,
-      window.HomeWeather ? HomeWeather.reservation() : null
+      window.HomeWeather ? HomeWeather.reservation() : null,
+      compactDock
     );
     columnCount = columns;
     GRID_LEFT = layoutGeometry.left;
@@ -67,6 +68,9 @@
     document
       .getElementById('homeSurface')
       .setAttribute('data-layout', layoutPreset);
+    document
+      .getElementById('homeSurface')
+      .classList.toggle('ctv-compact-dock', !!compactDock);
     if (layoutGeometry.ribbon)
       document
         .getElementById('homeSurface')
@@ -1231,17 +1235,17 @@
           o.drawImage(t, 0, 0, 12, 12);
           n = o.getImageData(0, 0, 12, 12).data;
           a = (function (e) {
-            var t = e.naturalWidth,
-              n = e.naturalHeight,
-              a = document.createElement('canvas');
-            a.width = t;
-            a.height = n;
-            var i = a.getContext('2d');
-            i.drawImage(e, 0, 0);
-            var o = i.getImageData(2, 2, 1, 1).data;
-            return o[3] > 200
-              ? o
-              : i.getImageData(2, Math.floor(n / 2), 1, 1).data;
+            // Read the same source pixels without allocating an icon-sized canvas.
+            function sample(y) {
+              o.clearRect(0, 0, 1, 1);
+              if (e.naturalWidth > 2 && e.naturalHeight > y)
+                o.drawImage(e, 2, y, 1, 1, 0, 0, 1, 1);
+              return o.getImageData(0, 0, 1, 1).data;
+            }
+            var corner = sample(2);
+            return corner[3] > 200
+              ? corner
+              : sample(Math.floor(e.naturalHeight / 2));
           })(t);
         } catch (e) {}
         var r = null;
@@ -1451,7 +1455,12 @@
   }
   if (layoutState)
     layoutState.onchange = function (state) {
-      updateGeometry(state.columns, state.preset, state.ribbon);
+      updateGeometry(
+        state.columns,
+        state.preset,
+        state.ribbon,
+        layoutState.compactDock()
+      );
       scrollOffset = 0;
       if (library && library.usageSorted() && !moveState)
         orderTiles(orderedApps());
@@ -2855,7 +2864,12 @@
   // Weather changes reserve layout space without resetting the user's app/row.
   document.addEventListener('home-weather-layout', function () {
     var state = layoutState.state();
-    updateGeometry(state.columns, state.preset, state.ribbon);
+    updateGeometry(
+      state.columns,
+      state.preset,
+      state.ribbon,
+      layoutState.compactDock()
+    );
     layoutTiles();
     renderShelf();
     if (focusZone === 'grid') focusTile(focusedTile);

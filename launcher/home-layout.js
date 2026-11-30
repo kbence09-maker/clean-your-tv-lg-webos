@@ -99,7 +99,7 @@
     'scenic-grid'
   ];
   // Only trusted presets own positions, hit areas and scrolling. Theme CSS owns appearance.
-  function geometry(preset, columns, ribbon, weather) {
+  function geometry(preset, columns, ribbon, weather, compactDock) {
     if (presets.indexOf(preset) < 0 || !valid(columns))
       throw Error('layout-invalid');
     var g = {
@@ -117,6 +117,11 @@
       scrollBottom: 1060,
       dock: preset === 'dock-grid'
     };
+    if (compactDock && g.dock) {
+      g.dockTop = 448;
+      g.padding = 20;
+      g.rowGap = 58;
+    }
     if (preset === 'icon-grid') {
       g.maxWidth = 140;
       g.maxHeight = 140;
@@ -202,6 +207,7 @@
     var inputs = 'menu',
       ribbon = null,
       preset = 'dock-grid',
+      compactDock = false,
       themeColumns = 5,
       allowColumnOverride = true,
       override =
@@ -266,8 +272,11 @@
       supportsRibbonOptions: true,
       supportsColumnPolicy: true,
       state: state,
+      compactDock: function () {
+        return compactDock;
+      },
       setColumns: setColumns,
-      setThemeLayout: function (layout) {
+      setThemeLayout: function (layout, compact) {
         if (
           !layout ||
           presets.indexOf(layout.preset) < 0 ||
@@ -298,6 +307,7 @@
         inputs = layout.inputs || 'menu';
         ribbon = nextRibbon;
         preset = layout.preset;
+        compactDock = compact === true;
         themeColumns = layout.columns;
         allowColumnOverride = layout.allowColumnOverride !== false;
         changed();

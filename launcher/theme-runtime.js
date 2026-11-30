@@ -440,7 +440,10 @@
     }
     /* All untrusted input is checked before either geometry or styles are changed. */
     if (root.HomeLayoutState && root.HomeLayoutState.setThemeLayout)
-      root.HomeLayoutState.setThemeLayout(manifest.layout);
+      root.HomeLayoutState.setThemeLayout(
+        manifest.layout,
+        manifest.id === 'builtin:duna-glass'
+      );
     else if (root.HomeLayoutState && root.HomeLayoutState.setThemeColumns)
       root.HomeLayoutState.setThemeColumns(manifest.layout.columns);
     var current = sheet(),
