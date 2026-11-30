@@ -109,3 +109,17 @@ button[aria-pressed='true'] {
     grid-template-columns: 1fr;
   }
 }
+
+.diagnostics {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) 2fr;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0;
+}
+.diagnostics dt {
+  color: #bfd0e8;
+}
+.diagnostics dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

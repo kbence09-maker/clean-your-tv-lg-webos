@@ -48,11 +48,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          tag=samsung-sound-feedback-v1.0.0
-          files=(io.github.kbence09.soundfeedback_1.0.0_all.ipk SHA256SUMS UTMUTATO.hu.md)
+          tag=samsung-sound-feedback-v1.0.1
+          files=(io.github.kbence09.soundfeedback_1.0.1_all.ipk SHA256SUMS UTMUTATO.hu.md)
           if ! gh release view "$tag" --json isDraft,targetCommitish > "$RUNNER_TEMP/release.json"; then
             gh release create "$tag" --draft --latest=false --target "$GITHUB_SHA" \
-              --title 'Samsung Sound Feedback 1.0.0 – LG webOS' \
+              --title 'Samsung Sound Feedback 1.0.1 – LG webOS' \
               --notes 'Root nélküli Homebrew LG webOS-hez, saját hangokkal és helyi WAV-importtal. Az LG Home mód és a fizikai tévés működés készüléktesztet igényel.'
             gh release view "$tag" --json isDraft,targetCommitish > "$RUNNER_TEMP/release.json"
           fi

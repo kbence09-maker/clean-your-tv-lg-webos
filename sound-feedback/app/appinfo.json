@@ -1,6 +1,6 @@
 {
   "id": "io.github.kbence09.soundfeedback",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "web",
   "main": "index.html",
   "title": "Samsung Sound Feedback",

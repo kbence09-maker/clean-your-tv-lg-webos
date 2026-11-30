@@ -49,6 +49,25 @@
         </p>
         <p id="upload-address" hidden></p>
       </section>
+      <section aria-labelledby="diagnostics-heading">
+        <h2 id="diagnostics-heading">LG Home és diagnosztika</h2>
+        <div class="controls">
+          <button data-command="pair">SSAP-párosítás</button>
+          <button data-command="probe">Előtér lekérdezése</button>
+          <button
+            data-command="diagnostics"
+            id="diagnostics-button"
+            aria-expanded="false"
+            aria-controls="diagnostics"
+          >
+            Részletek
+          </button>
+        </div>
+        <p id="pair-status">
+          A párosításhoz hagyd jóvá a tévén megjelenő kérést.
+        </p>
+        <dl id="diagnostics" class="diagnostics" hidden></dl>
+      </section>
     </main>
   </body>
 </html>

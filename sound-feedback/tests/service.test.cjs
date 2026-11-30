@@ -4,6 +4,9 @@ const Module = require('node:module');
 const { EventEmitter } = require('node:events');
 const { PassThrough } = require('node:stream');
 const child = require('node:child_process');
+const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
 
 test('authorized session and per-action sound; background stays silent without both checks', async () => {
   const handlers = new Map();
@@ -12,6 +15,13 @@ test('authorized session and per-action sound; background stays silent without b
     media,
     foreground,
     stopped = 0;
+  const join = path.join;
+  const dir = fs.mkdtempSync(join(os.tmpdir(), 'feedback-service-'));
+  const originalService = join(__dirname, '../service');
+  path.join = (first, ...rest) =>
+    first === originalService && rest[0] === 'state'
+      ? dir
+      : join(first, ...rest);
   const original = [Module._load, child.spawn, child.execFile];
   class MockService {
     register(name, fn) {
@@ -22,15 +32,40 @@ test('authorized session and per-action sound; background stays silent without b
     }
     activityManager = {
       create(name, cb) {
-        setImmediate(() => cb({ id: 42 }));
+        assert.equal(name.activity.type.background, true);
+        assert.equal(name.activity.type.persist, false);
+        setImmediate(() => cb({ activityId: 42 }));
       },
       complete() {}
     };
   }
   Module._load = function (name, ...args) {
-    return name === 'webos-service'
-      ? MockService
-      : original[0].call(this, name, ...args);
+    if (name === 'webos-service') return MockService;
+    if (name === './vendor/ws') return {};
+    if (name === './ssap')
+      return {
+        credentials() {},
+        create() {
+          return {
+            connect() {},
+            close() {},
+            status: () => 'connected',
+            pairing: () => false,
+            query(callback) {
+              setImmediate(() =>
+                callback(
+                  !foreground.returnValue
+                    ? 'foreground-denied'
+                    : foreground.appId === 'com.webos.app.home'
+                      ? 'guarded'
+                      : 'other-app'
+                )
+              );
+            }
+          };
+        }
+      };
+    return original[0].call(this, name, ...args);
   };
   child.spawn = (name, args, options) => {
     assert.equal(name, 'python3');
@@ -46,7 +81,9 @@ test('authorized session and per-action sound; background stays silent without b
   };
   child.execFile = (program, args, options, cb) => {
     if (program === 'pactl')
-      setImmediate(() => cb(media instanceof Error ? media : null, media));
+      setImmediate(() =>
+        cb(media instanceof Error ? media : null, media, 'Pulse warning')
+      );
     else {
       assert.equal(program, 'paplay');
       played.push(args);
@@ -106,7 +143,7 @@ test('authorized session and per-action sound; background stays silent without b
         Error('denied'),
         'media-unavailable'
       ],
-      [{ returnValue: false }, '', 'foreground-unavailable'],
+      [{ returnValue: false }, '', 'foreground-denied'],
       [{ returnValue: true, appId: 'hdmi.app' }, '', 'other-app']
     ]) {
       foreground = answer;
@@ -123,6 +160,10 @@ test('authorized session and per-action sound; background stays silent without b
     worker.stdout.write('SELECT\n');
     await pause();
     assert.match(played[1][1], /warm-SELECT\.wav$/);
+    const diag = (await request('status')).diagnostics;
+    assert.equal(diag.pulse, 'clear-warning');
+    assert.equal(diag.background, 'played');
+    assert.equal(diag.activity, 'held');
     await request('configure', { ...config, enabled: false });
     worker.stdout.write('MOVE\n');
     await pause();
@@ -130,5 +171,7 @@ test('authorized session and per-action sound; background stays silent without b
     assert.equal(played.length, 2);
   } finally {
     [Module._load, child.spawn, child.execFile] = original;
+    path.join = join;
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

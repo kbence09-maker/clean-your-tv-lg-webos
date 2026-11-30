@@ -90,6 +90,105 @@
     } catch (_) {}
   }
 
+  var diagnosticsOpen = false;
+  var codes = {
+    inactive: 'Inaktív',
+    idle: 'Még nem történt ellenőrzés',
+    requesting: 'A szolgáltatás háttérfutási engedélyt kér',
+    held: 'A munkamenet háttéraktivitása él',
+    denied: 'A webOS elutasította a háttéraktivitást',
+    'activity-timeout': 'A háttéraktivitás nem válaszolt',
+    stopped: 'Leállítva',
+    starting: 'Indul',
+    ready: 'Az event0 megnyitva',
+    INPUT_EACCES: 'Az event0 olvasása tiltott (EACCES)',
+    INPUT_EPERM: 'Az event0 megnyitása tiltott (EPERM)',
+    INPUT_ENOENT: 'Az event0 nem érhető el (ENOENT)',
+    INPUT_EIO: 'Az event0 olvasási hibát adott (EIO)',
+    'python-missing': 'A szolgáltatás nem találja a Python 3-at',
+    'worker-exited': 'Az eseményolvasó kilépett',
+    'needs-pair': 'Párosítás szükséges',
+    connecting: 'Kapcsolódás a tévéhez',
+    'pair-prompt': 'Hagyd jóvá a párosítást a tévén',
+    registering: 'Regisztráció mentett kulccsal',
+    connected: 'A párosított SSAP-kapcsolat él',
+    'key-rejected': 'A mentett párosítás elutasítva',
+    'pair-rejected': 'A tévé elutasította a párosítást',
+    'key-missing': 'A tévé nem adott párosítási kulcsot',
+    'pair-timeout': 'Lejárt a párosítás ideje',
+    'registration-timeout': 'Az SSAP-regisztráció nem válaszolt',
+    'certificate-changed':
+      'A TV tanúsítványa megváltozott vagy nem olvasható. Párosíts újra.',
+    'credential-error': 'A párosítás adatai nem olvashatók vagy nem menthetők',
+    'no-local-address': 'A tévének nincs használható helyi IPv4-címe',
+    'socket-error': 'A tévé saját hálózati címén az SSAP nem érhető el',
+    'invalid-response': 'Érvénytelen SSAP-válasz',
+    guarded: 'Az LG Home van előtérben',
+    'other-app': 'Másik alkalmazás vagy bemenet van előtérben',
+    'foreground-denied': 'Az SSAP nem engedte az előtér lekérdezését',
+    'foreground-invalid': 'Az SSAP nem adott érvényes előtér-azonosítót',
+    'foreground-timeout': 'Az előtér lekérdezése nem válaszolt',
+    'foreground-busy': 'Már fut egy előtérlekérdezés',
+    'pactl-missing': 'A szolgáltatás nem találja a pactl parancsot',
+    'media-unavailable': 'A pactl sikertelen. A lejátszás állapota ismeretlen.',
+    'media-active': 'Másik hangfolyam miatt némítva',
+    clear: 'Nincs aktív hangfolyam',
+    'clear-warning': 'Nincs aktív hangfolyam. A pactl figyelmeztetést adott.',
+    played: 'A paplay sikeresen lefutott',
+    'paplay-missing': 'A szolgáltatás nem találja a paplay parancsot',
+    'audio-timeout': 'A paplay időtúllépéssel leállt',
+    'audio-failed': 'A paplay hibával lépett ki',
+    'zero-volume': 'A visszajelzés hangereje 0%',
+    'action-muted': 'A kiválasztott művelet néma',
+    'sample-missing': 'A kiválasztott saját WAV hiányzik'
+  };
+  function describe(code) {
+    return codes[code] || code || codes.idle;
+  }
+
+  function renderDiagnostics() {
+    var data = feedback.diagnostics || {};
+    byId('pair-status').textContent = data.ssap
+      ? describe(data.ssap)
+      : 'A párosításhoz hagyd jóvá a tévén megjelenő kérést.';
+    var list = byId('diagnostics');
+    list.hidden = !diagnosticsOpen;
+    byId('diagnostics-button').setAttribute(
+      'aria-expanded',
+      String(diagnosticsOpen)
+    );
+    if (!diagnosticsOpen) return;
+    var rows = [
+      ['Háttéraktivitás', data.activity],
+      ['Távirányító-olvasó', data.input],
+      ['SSAP-kapcsolat', data.ssap],
+      ['Előtér', data.foreground],
+      ['Előtér alkalmazásazonosítója', data.foregroundApp || '—'],
+      ['PulseAudio védelem', data.pulse],
+      ['Hanglejátszás', data.audio],
+      ['Utolsó háttérkísérlet', data.background],
+      ['Utolsó hangdöntés', data.last]
+    ];
+    if (data.previous)
+      rows.push([
+        'Előző szolgáltatáspéldány',
+        describe(data.previous.activity) +
+          ' · ' +
+          describe(data.previous.input) +
+          ' · ' +
+          describe(data.previous.background)
+      ]);
+    list.textContent = '';
+    rows.forEach(function (row) {
+      var title = document.createElement('dt'),
+        value = document.createElement('dd');
+      title.textContent = row[0];
+      value.textContent = describe(row[1]);
+      list.appendChild(title);
+      list.appendChild(value);
+    });
+  }
+
   function render() {
     var toggle = byId('toggle');
     toggle.textContent = session ? 'Kikapcsolás' : 'Bekapcsolás';
@@ -136,6 +235,7 @@
       status = 'A hangszolgáltatás nem tudta lejátszani a WAV-fájlt.';
     else if (session && notes[feedback.guard]) status = notes[feedback.guard];
     byId('status').textContent = status;
+    renderDiagnostics();
   }
 
   function apply(state) {
@@ -189,6 +289,14 @@
         break;
       case 'preview':
         return request('preview', { action: name }).then(apply);
+      case 'pair':
+        return request('pair').then(apply);
+      case 'probe':
+        return request('probeForeground').then(apply);
+      case 'diagnostics':
+        diagnosticsOpen = !diagnosticsOpen;
+        renderDiagnostics();
+        return;
       case 'import':
         return request(feedback.importInfo ? 'closeImport' : 'openImport').then(
           apply

@@ -1,4 +1,5 @@
 """Read Linux evdev without grabbing it; emit only navigation action names."""
+import errno
 import os
 import selectors
 import stat
@@ -51,5 +52,10 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except (OSError, ValueError):
+    except OSError as error:
+        code = errno.errorcode.get(error.errno, 'EIO')
+        print('INPUT_' + code, flush=True)
+        sys.exit(1)
+    except ValueError:
+        print('INPUT_EINVAL', flush=True)
         sys.exit(1)

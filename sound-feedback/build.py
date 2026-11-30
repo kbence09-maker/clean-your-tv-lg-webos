@@ -17,7 +17,7 @@ sys.path.insert(0, str(SOURCE.parent))
 from cytv.package import ar, read_ar, IPK_MTIME
 
 APP = ('appinfo.json', 'app.js', 'index.html', 'style.css', 'icon.png', 'largeIcon.png')
-SERVICE = ('services.json', 'package.json', 'service.js', 'input.py', 'importer.js', 'phone.html')
+SERVICE = ('services.json', 'package.json', 'service.js', 'input.py', 'importer.js', 'phone.html', 'ssap.js')
 
 
 def writable_state(raw, service_id):
@@ -60,6 +60,13 @@ def main():
             (stage / folder).mkdir()
             for name in names:
                 shutil.copyfile(SOURCE / folder / name, stage / folder / name)
+        transport = SOURCE.parent / 'native/app/vendor/ws'
+        target = stage / 'service/vendor/ws'
+        (target / 'lib').mkdir(parents=True)
+        for name in ('index.js', 'package.json', 'LICENSE'):
+            shutil.copyfile(transport / name, target / name)
+        for source in (transport / 'lib').glob('*.js'):
+            shutil.copyfile(source, target / 'lib' / source.name)
         state = stage / 'service/state'
         state.mkdir()
         (state / 'README.txt').write_text('Device-local WAV files are created after installation.\n')

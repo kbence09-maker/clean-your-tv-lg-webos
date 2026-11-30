@@ -6,7 +6,87 @@ var path = require('path');
 var readline = require('readline');
 var appId = 'io.github.kbence09.soundfeedback';
 var service = new Service(appId + '.service');
-var foregroundUri = 'luna://com.webos.applicationManager/getForegroundAppInfo';
+var fs = require('fs');
+var crypto = require('crypto');
+var stateDir = path.join(__dirname, 'state');
+var traceFile = path.join(stateDir, 'diagnostics.json');
+var fields = [
+  'activity',
+  'input',
+  'ssap',
+  'foreground',
+  'pulse',
+  'audio',
+  'last',
+  'background'
+];
+var diagnostic = {
+  activity: 'inactive',
+  input: 'stopped',
+  ssap: 'inactive',
+  foreground: 'idle',
+  pulse: 'idle',
+  audio: 'idle',
+  last: 'idle',
+  background: 'idle'
+};
+var sessionId = crypto.randomBytes(8).toString('hex');
+var history = null;
+var foregroundApp = null;
+var traceTimer;
+try {
+  var snapshot = JSON.parse(fs.readFileSync(traceFile, 'utf8'));
+  if (snapshot && /^[a-f0-9]{16}$/.test(snapshot.sessionId)) {
+    history = {};
+    fields.forEach(function (field) {
+      if (snapshot[field] && /^[a-zA-Z0-9_-]{1,48}$/.test(snapshot[field]))
+        history[field] = snapshot[field];
+    });
+  }
+} catch (_) {}
+function trace(field, value) {
+  if (diagnostic[field] === value) return;
+  diagnostic[field] = value;
+  if (traceTimer) return;
+  traceTimer = setTimeout(function () {
+    traceTimer = null;
+    var temp = traceFile + '.' + sessionId;
+    try {
+      fs.writeFileSync(
+        temp,
+        JSON.stringify(Object.assign({ sessionId: sessionId }, diagnostic)),
+        { mode: 384 }
+      );
+      fs.renameSync(temp, traceFile);
+    } catch (_) {
+      try {
+        fs.unlinkSync(temp);
+      } catch (_) {}
+    }
+  }, 650);
+}
+var pairingActivity = null;
+var pairingPending = false;
+var ssapApi = require('./ssap');
+var ssap = ssapApi.create(
+  require('./vendor/ws'),
+  function () {
+    return imports.localAddress();
+  },
+  ssapApi.credentials(path.join(stateDir, 'ssap.json')),
+  function (reason) {
+    trace('ssap', reason);
+    if (reason !== 'connected') foregroundApp = null;
+    if (
+      reason !== 'connecting' &&
+      reason !== 'pair-prompt' &&
+      pairingActivity
+    ) {
+      completeActivity(pairingActivity);
+      pairingActivity = null;
+    }
+  }
+);
 var profiles = ['soft', 'warm', 'bright'];
 var imports = require('./importer');
 var actions = imports.actions;
@@ -53,16 +133,18 @@ function completeActivity(item) {
 function clearActivity() {
   var item = activity;
   activity = null;
+  trace('activity', 'inactive');
   completeActivity(item);
 }
 
 function requestActivity() {
   if (activity || activityPending) return;
   activityPending = true;
+  trace('activity', 'requesting');
   guardState = 'starting';
   var settled = false;
   function receive(item) {
-    var usable = item && item.returnValue !== false && !(item instanceof Error);
+    var usable = item && item.returnValue !== false && !!item.activityId;
     if (settled) {
       if (usable) completeActivity(item);
       return;
@@ -73,17 +155,35 @@ function requestActivity() {
     if (!usable || !enabled || settings.scope !== 'home') {
       if (usable) completeActivity(item);
       guardState = usable ? 'idle' : 'activity-denied';
+      trace(
+        'activity',
+        usable ? 'inactive' : item ? 'denied' : 'activity-timeout'
+      );
       return;
     }
     activity = item;
+    trace('activity', 'held');
+    ssap.connect(false);
     guardState = 'guarded';
     updateListener();
   }
   var deadline = setTimeout(function () {
     receive(null);
-  }, 1000);
+  }, 3000);
   try {
-    service.activityManager.create('sound-feedback-session', receive);
+    service.activityManager.create(
+      {
+        activity: {
+          name: appId + '.listening',
+          description: 'Navigation feedback session',
+          type: { background: true, persist: false, explicit: true }
+        },
+        start: true,
+        replace: true,
+        subscribe: true
+      },
+      receive
+    );
   } catch (_) {
     receive(null);
   }
@@ -111,6 +211,7 @@ function updateListener() {
   }
   if (worker || listenerState === 'unavailable') return;
   listenerState = 'starting';
+  trace('input', 'starting');
   var current = child.spawn(
     'python3',
     ['-I', path.join(__dirname, 'input.py')],
@@ -120,10 +221,16 @@ function updateListener() {
   );
   worker = current;
   current.stdin.on('error', function () {});
-  function lost() {
+  var inputError;
+  function lost(error) {
     if (worker !== current) return;
     worker = null;
     listenerState = 'unavailable';
+    trace(
+      'input',
+      inputError ||
+        (error && error.code === 'ENOENT' ? 'python-missing' : 'worker-exited')
+    );
   }
   current.on('exit', lost);
   current.on('error', lost);
@@ -133,8 +240,13 @@ function updateListener() {
   });
   lines.on('line', function (action) {
     if (worker !== current) return;
-    if (action === 'READY') listenerState = 'ready';
-    else if (listenerState === 'ready') feedback(action, 'worker');
+    if (action === 'READY') {
+      listenerState = 'ready';
+      trace('input', 'ready');
+    } else if (/^INPUT_[A-Z0-9]{1,16}$/.test(action)) {
+      inputError = action;
+      trace('input', action);
+    } else if (listenerState === 'ready') feedback(action, 'worker');
   });
 }
 
@@ -145,22 +257,27 @@ function heartbeat(isVisible) {
     leaseTimer = setTimeout(function () {
       receiver.close();
       stopSound();
+      if (!activity && !ssap.pairing()) ssap.close();
       updateListener();
     }, 1800);
   } else {
     receiver.close();
     stopSound();
+    if (!activity && !ssap.pairing()) ssap.close();
   }
   updateListener();
 }
 
-function play(action) {
+function play(action, inBackground) {
   if (playing || !settings.volume) return;
   lastSound = now();
   var volume = String(Math.round((settings.volume * 65536) / 100));
   var choice = settings.choices[action];
-  if (choice === 'off' || (choice === 'custom' && !receiver.available(action)))
+  if (choice === 'custom' && !receiver.available(action)) {
+    trace('last', 'sample-missing');
+    if (inBackground) trace('background', 'sample-missing');
     return;
+  }
   var sample =
     choice === 'custom'
       ? receiver.file(action)
@@ -180,53 +297,34 @@ function play(action) {
     function (error) {
       if (playing !== current) return;
       playing = null;
-      if (started === generation)
+      if (started === generation) {
         soundState = error ? 'audio-unavailable' : 'ready';
+        trace(
+          'audio',
+          !error
+            ? 'played'
+            : error.code === 'ENOENT'
+              ? 'paplay-missing'
+              : error.killed
+                ? 'audio-timeout'
+                : 'audio-failed'
+        );
+        trace('last', diagnostic.audio);
+        if (inBackground) trace('background', diagnostic.audio);
+      }
     }
   );
   playing = current;
 }
 
-function confirmHome(done) {
-  var finished = false;
-  var request;
-  var timer = setTimeout(function () {
-    if (request && typeof request.cancel === 'function') request.cancel();
-    finish('foreground-unavailable');
-  }, 300);
-  function finish(state) {
-    if (finished) return;
-    finished = true;
-    clearTimeout(timer);
-    done(state);
-  }
-  try {
-    request = service.call(foregroundUri, {}, function (message) {
-      var reply = message && message.payload;
-      if (
-        !reply ||
-        reply.returnValue !== true ||
-        typeof reply.appId !== 'string'
-      )
-        finish('foreground-unavailable');
-      else
-        finish(reply.appId === 'com.webos.app.home' ? 'guarded' : 'other-app');
-    });
-  } catch (_) {
-    finish('foreground-unavailable');
-  }
-}
-
 function feedback(action, source) {
-  if (
-    actions.indexOf(action) < 0 ||
-    playing ||
-    checking ||
-    !settings.volume ||
-    settings.choices[action] === 'off' ||
-    now() - lastSound < 120
-  )
+  if (actions.indexOf(action) < 0) return;
+  if (!settings.volume || settings.choices[action] === 'off') {
+    trace('last', !settings.volume ? 'zero-volume' : 'action-muted');
+    if (source === 'worker') trace('background', diagnostic.last);
     return;
+  }
+  if (playing || checking || now() - lastSound < 120) return;
   if (source !== 'worker') {
     if (visible() && (enabled || source === 'preview')) play(action);
     return;
@@ -240,21 +338,36 @@ function feedback(action, source) {
     'pactl',
     ['list', 'short', 'sink-inputs'],
     { timeout: 350, maxBuffer: 4096 },
-    function (error, stdout) {
-      if (token !== generation) {
+    function (error, stdout, stderr) {
+      if (token !== generation || visible()) {
         checking = false;
         return;
       }
       if (error || stdout.trim()) {
         checking = false;
-        guardState = error ? 'media-unavailable' : 'media-active';
+        var result = error
+          ? error.code === 'ENOENT'
+            ? 'pactl-missing'
+            : 'media-unavailable'
+          : 'media-active';
+        guardState = result;
+        trace('pulse', result);
+        trace('last', result);
+        trace('background', result);
         return;
       }
-      confirmHome(function (state) {
+      trace('pulse', stderr && stderr.trim() ? 'clear-warning' : 'clear');
+      ssap.query(function (state, app) {
         checking = false;
-        if (token !== generation || !enabled || !activity) return;
+        if (token !== generation || visible() || !enabled || !activity) return;
         guardState = state;
-        if (state === 'guarded') play(action);
+        foregroundApp = app || null;
+        trace('foreground', state);
+        if (state === 'guarded') play(action, true);
+        else {
+          trace('last', state);
+          trace('background', state);
+        }
       });
     }
   );
@@ -268,7 +381,11 @@ function state() {
     guard: guardState,
     sound: soundState,
     importInfo: receiver.info(),
-    imported: actions.filter(receiver.available)
+    imported: actions.filter(receiver.available),
+    diagnostics: Object.assign(
+      { sessionId: sessionId, previous: history, foregroundApp: foregroundApp },
+      diagnostic
+    )
   };
 }
 
@@ -337,6 +454,11 @@ register('configure', function (payload) {
   if (enabled && settings.scope === 'home') requestActivity();
   else {
     clearActivity();
+    if (
+      !visible() ||
+      (ssap.status() !== 'pair-prompt' && ssap.status() !== 'connecting')
+    )
+      ssap.close();
     guardState = 'idle';
   }
   updateListener();
@@ -354,4 +476,46 @@ register('openImport', function () {
 });
 register('closeImport', function () {
   receiver.close();
+});
+
+register('pair', function () {
+  if (!visible()) return { returnValue: false, reason: 'hidden' };
+  if (ssap.pairing() || pairingPending) return;
+  if (activity) {
+    ssap.connect(true);
+    return;
+  }
+  pairingPending = true;
+  var settled = false;
+  function received(item) {
+    var usable = item && item.activityId && item.returnValue !== false;
+    if (settled || !visible()) {
+      pairingPending = false;
+      settled = true;
+      clearTimeout(deadline);
+      if (usable) completeActivity(item);
+      return;
+    }
+    settled = true;
+    clearTimeout(deadline);
+    pairingPending = false;
+    // Still allow the foreground UI to pair while its heartbeat is present.
+    ssap.connect(true);
+    if (usable && ssap.pairing()) pairingActivity = item;
+    else if (usable) completeActivity(item);
+  }
+  var deadline = setTimeout(function () {
+    received(null);
+  }, 1000);
+  try {
+    service.activityManager.create('sound-feedback-pairing', received);
+  } catch (_) {
+    received(null);
+  }
+});
+register('probeForeground', function () {
+  ssap.query(function (result, app) {
+    foregroundApp = app || null;
+    trace('foreground', result);
+  });
 });
