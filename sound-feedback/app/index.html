@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="hu">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; object-src 'none'"
+    />
+    <title>Samsung Sound Feedback</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Samsung Sound Feedback</h1>
+        <p id="status" role="status">Kapcsolódás a hangszolgáltatáshoz…</p>
+      </header>
+      <section aria-label="Hangvezérlés">
+        <div class="controls">
+          <button data-command="toggle" id="toggle">Bekapcsolás</button>
+          <div class="volume">
+            <span>Hangerő</span>
+            <button data-command="quieter" aria-label="Halkítás">−</button>
+            <output id="volume">30%</output>
+            <button data-command="louder" aria-label="Hangosítás">+</button>
+          </div>
+          <button data-command="scope" id="scope">
+            Csak ebben az alkalmazásban
+          </button>
+        </div>
+        <p id="scope-hint">
+          Az LG Home mód csak ellenőrzött előtérben, üres hangfolyamlista
+          mellett jelez.
+        </p>
+      </section>
+      <section aria-labelledby="sounds-heading">
+        <h2 id="sounds-heading">Navigációs hangok</h2>
+        <div class="sounds" id="sounds"></div>
+      </section>
+      <section aria-labelledby="import-heading">
+        <h2 id="import-heading">Saját WAV</h2>
+        <button data-command="import" id="import">
+          Telefonos feltöltés megnyitása
+        </button>
+        <p id="upload-help">
+          Azonos helyi hálózatról tölthető fel egy rövid WAV minden művelethez.
+        </p>
+        <p id="upload-address" hidden></p>
+      </section>
+    </main>
+  </body>
+</html>

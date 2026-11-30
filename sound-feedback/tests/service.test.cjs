@@ -1,0 +1,134 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const Module = require('node:module');
+const { EventEmitter } = require('node:events');
+const { PassThrough } = require('node:stream');
+const child = require('node:child_process');
+
+test('authorized session and per-action sound; background stays silent without both checks', async () => {
+  const handlers = new Map();
+  const played = [];
+  let worker,
+    media,
+    foreground,
+    stopped = 0;
+  const original = [Module._load, child.spawn, child.execFile];
+  class MockService {
+    register(name, fn) {
+      handlers.set(name, fn);
+    }
+    call(uri, payload, cb) {
+      setImmediate(() => cb({ payload: foreground }));
+    }
+    activityManager = {
+      create(name, cb) {
+        setImmediate(() => cb({ id: 42 }));
+      },
+      complete() {}
+    };
+  }
+  Module._load = function (name, ...args) {
+    return name === 'webos-service'
+      ? MockService
+      : original[0].call(this, name, ...args);
+  };
+  child.spawn = (name, args, options) => {
+    assert.equal(name, 'python3');
+    assert.equal(options.stdio[0], 'pipe');
+    worker = Object.assign(new EventEmitter(), {
+      stdin: new PassThrough(),
+      stdout: new PassThrough(),
+      kill() {
+        stopped++;
+      }
+    });
+    return worker;
+  };
+  child.execFile = (program, args, options, cb) => {
+    if (program === 'pactl')
+      setImmediate(() => cb(media instanceof Error ? media : null, media));
+    else {
+      assert.equal(program, 'paplay');
+      played.push(args);
+      setImmediate(() => cb(null));
+    }
+    return { kill() {} };
+  };
+  const own = 'io.github.kbence09.soundfeedback';
+  const request = (method, payload, sender = own) =>
+    new Promise((resolve) =>
+      handlers.get(method)({
+        ls2Message: { applicationID: () => sender },
+        payload,
+        respond: resolve
+      })
+    );
+  function pause(ms = 35) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+  const config = {
+    enabled: true,
+    volume: 50,
+    scope: 'home',
+    choices: { MOVE: 'soft', BACK: 'off', SELECT: 'warm', HOME: 'bright' }
+  };
+  try {
+    require('../service/service.js');
+    assert.equal(
+      (await request('configure', config, 'other.app')).returnValue,
+      false
+    );
+    assert.equal(
+      (await request('configure', { ...config, volume: 101 })).returnValue,
+      false
+    );
+    await request('visible', { visible: true });
+    await request('configure', config);
+    assert.equal(worker, undefined);
+    await request('navigate', { action: 'BACK' });
+    await request('navigate', { action: 'HOME' });
+    await request('navigate', { action: 'SELECT' });
+    await pause();
+    assert.equal(played.length, 1);
+    assert.equal(played[0][0], '--volume=32768');
+    assert.match(played[0][1], /bright-HOME\.wav$/);
+    await request('visible', { visible: false });
+    worker.stdout.write('READY\n');
+
+    for (const [answer, streams, guard] of [
+      [
+        { returnValue: true, appId: 'com.webos.app.home' },
+        'player',
+        'media-active'
+      ],
+      [
+        { returnValue: true, appId: 'com.webos.app.home' },
+        Error('denied'),
+        'media-unavailable'
+      ],
+      [{ returnValue: false }, '', 'foreground-unavailable'],
+      [{ returnValue: true, appId: 'hdmi.app' }, '', 'other-app']
+    ]) {
+      foreground = answer;
+      media = streams;
+      await pause(135);
+      worker.stdout.write('MOVE\n');
+      await pause();
+      assert.equal((await request('status')).guard, guard);
+      assert.equal(played.length, 1);
+    }
+    media = '';
+    foreground = { returnValue: true, appId: 'com.webos.app.home' };
+    await pause(135);
+    worker.stdout.write('SELECT\n');
+    await pause();
+    assert.match(played[1][1], /warm-SELECT\.wav$/);
+    await request('configure', { ...config, enabled: false });
+    worker.stdout.write('MOVE\n');
+    await pause();
+    assert.equal(stopped, 1);
+    assert.equal(played.length, 2);
+  } finally {
+    [Module._load, child.spawn, child.execFile] = original;
+  }
+});

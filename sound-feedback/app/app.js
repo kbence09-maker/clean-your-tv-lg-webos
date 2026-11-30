@@ -1,0 +1,318 @@
+(function () {
+  'use strict';
+  var id = 'io.github.kbence09.soundfeedback';
+  var actions = {
+    MOVE: 'Mozgás',
+    SELECT: 'Kiválasztás',
+    BACK: 'Vissza',
+    HOME: 'Kezdőlap'
+  };
+  var labels = {
+    soft: 'Lágy',
+    warm: 'Meleg',
+    bright: 'Élénk',
+    custom: 'Saját WAV',
+    off: 'Néma'
+  };
+  var choices = { MOVE: 'soft', SELECT: 'soft', BACK: 'soft', HOME: 'soft' };
+  var config = { volume: 30, scope: 'app', choices: choices };
+  var feedback = {};
+  var isVisible = !document.hidden;
+  var queue = Promise.resolve();
+  var session = false;
+  var appOpened = false;
+  var heartbeatPending = false;
+  var navigationPending = false;
+  var navKeys = {
+    37: 'MOVE',
+    38: 'MOVE',
+    39: 'MOVE',
+    40: 'MOVE',
+    13: 'SELECT',
+    461: 'BACK',
+    27: 'BACK',
+    36: 'HOME'
+  };
+  var byId = document.getElementById.bind(document);
+  var key = id + '.preferences';
+
+  try {
+    var saved = JSON.parse(localStorage.getItem(key));
+    if (saved) {
+      if (
+        Number.isInteger(saved.volume) &&
+        saved.volume >= 0 &&
+        saved.volume <= 100
+      )
+        config.volume = saved.volume;
+      if (saved.scope === 'home') config.scope = 'home';
+      Object.keys(actions).forEach(function (name) {
+        var choice = saved.choices && saved.choices[name];
+        if (Object.prototype.hasOwnProperty.call(labels, choice))
+          choices[name] = choice;
+      });
+    }
+  } catch (_) {}
+
+  function request(method, payload) {
+    return new Promise(function (resolve, reject) {
+      var bridge;
+      var timer = setTimeout(function () {
+        if (bridge && bridge.cancel) bridge.cancel();
+        reject(Error('service'));
+      }, 2500);
+      try {
+        bridge = new PalmServiceBridge();
+        bridge.onservicecallback = function (raw) {
+          clearTimeout(timer);
+          try {
+            var data = JSON.parse(raw);
+            if (data.returnValue === true) resolve(data);
+            else reject(Error(data.reason || 'service'));
+          } catch (_) {
+            reject(Error('service'));
+          }
+        };
+        bridge.call(
+          'luna://' + id + '.service/' + method,
+          JSON.stringify(payload || {})
+        );
+      } catch (_) {
+        clearTimeout(timer);
+        reject(Error('service'));
+      }
+    });
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(key, JSON.stringify(config));
+    } catch (_) {}
+  }
+
+  function render() {
+    var toggle = byId('toggle');
+    toggle.textContent = session ? 'Kikapcsolás' : 'Bekapcsolás';
+    toggle.setAttribute('aria-pressed', String(session));
+    byId('scope').textContent =
+      config.scope === 'home' ? 'LG Home mód' : 'Csak ebben az alkalmazásban';
+    byId('scope').setAttribute('aria-pressed', String(config.scope === 'home'));
+    byId('volume').textContent = config.volume + '%';
+    Object.keys(actions).forEach(function (name) {
+      var imported = feedback.imported && feedback.imported.indexOf(name) >= 0;
+      var suffix = choices[name] === 'custom' && !imported ? ' (hiányzik)' : '';
+      byId('choice-' + name).textContent = labels[choices[name]] + suffix;
+      byId('choice-' + name).setAttribute(
+        'aria-label',
+        actions[name] + ': ' + labels[choices[name]] + suffix
+      );
+    });
+    var info = feedback.importInfo;
+    byId('import').textContent = info
+      ? 'Telefonos feltöltés lezárása'
+      : 'Telefonos feltöltés megnyitása';
+    byId('upload-address').hidden = !info;
+    byId('upload-address').textContent = info
+      ? info.url + '  ·  PIN ' + info.pin + '  ·  legfeljebb 3 perc'
+      : '';
+    var notes = {
+      'media-active':
+        'Aktív hangfolyam miatt az LG Home visszajelzése szünetel.',
+      'media-unavailable':
+        'A hanglejátszás állapota ismeretlen. Az LG Home néma.',
+      'foreground-unavailable': 'Az előtér nem ellenőrizhető. Az LG Home néma.',
+      'other-app': 'Másik alkalmazás van előtérben. Nincs visszajelzés.',
+      'activity-denied': 'A tévé nem engedte a háttérben futást.',
+      'guarded': 'Az LG Home hangvédelme aktív.',
+      'starting': 'A háttérszolgáltatás indul.'
+    };
+    var status = session
+      ? 'Hangvisszajelzés bekapcsolva.'
+      : 'Hangvisszajelzés kikapcsolva.';
+    if (session && feedback.listener === 'unavailable')
+      status =
+        'Az LG Home mód nem éri el a távirányítót. Az alkalmazás menüjében a hangok használhatók.';
+    else if (feedback.sound === 'audio-unavailable')
+      status = 'A hangszolgáltatás nem tudta lejátszani a WAV-fájlt.';
+    else if (session && notes[feedback.guard]) status = notes[feedback.guard];
+    byId('status').textContent = status;
+  }
+
+  function apply(state) {
+    feedback = state;
+    session = state.enabled === true;
+    render();
+  }
+
+  function report(error) {
+    var errors = {
+      network: 'A helyi feltöltéshez nem érhető el használható hálózati cím.',
+      storage: 'A szolgáltatás saját tárhelye nem írható.',
+      hidden: 'Nyisd meg az alkalmazást a feltöltéshez.'
+    };
+    byId('status').textContent =
+      errors[error.message] || 'A webOS hangszolgáltatás nem érhető el.';
+  }
+
+  function enqueue(operation) {
+    queue = queue.then(operation).catch(report);
+    return queue;
+  }
+
+  function setEnabled(enabled) {
+    return request('configure', {
+      enabled: enabled,
+      volume: config.volume,
+      scope: config.scope,
+      choices: choices
+    }).then(apply);
+  }
+
+  function command(button) {
+    if (!isVisible) return;
+    var name = button.dataset.action;
+    switch (button.dataset.command) {
+      case 'toggle':
+        return setEnabled(!session);
+      case 'scope':
+        config.scope = config.scope === 'app' ? 'home' : 'app';
+        break;
+      case 'quieter':
+        config.volume = Math.max(0, config.volume - 5);
+        break;
+      case 'louder':
+        config.volume = Math.min(100, config.volume + 5);
+        break;
+      case 'choice':
+        var list = Object.keys(labels);
+        choices[name] = list[(list.indexOf(choices[name]) + 1) % list.length];
+        break;
+      case 'preview':
+        return request('preview', { action: name }).then(apply);
+      case 'import':
+        return request(feedback.importInfo ? 'closeImport' : 'openImport').then(
+          apply
+        );
+      default:
+        return;
+    }
+    save();
+    render();
+    return setEnabled(session);
+  }
+
+  Object.keys(actions).forEach(function (name) {
+    var row = document.createElement('div');
+    row.className = 'sound';
+    var title = document.createElement('div');
+    title.textContent = actions[name];
+    var code = document.createElement('small');
+    code.textContent = name;
+    title.appendChild(code);
+    row.appendChild(title);
+    ['choice', 'preview'].forEach(function (kind) {
+      var button = document.createElement('button');
+      button.id = kind + '-' + name;
+      button.dataset.command = kind;
+      button.dataset.action = name;
+      if (kind === 'preview') {
+        button.textContent = 'Próba';
+        button.setAttribute('aria-label', actions[name] + ' hangpróba');
+      }
+      row.appendChild(button);
+    });
+    byId('sounds').appendChild(row);
+  });
+
+  document.addEventListener('click', function (event) {
+    var button = event.target.closest('button[data-command]');
+    if (button)
+      enqueue(function () {
+        return command(button);
+      });
+  });
+
+  document.addEventListener('keydown', function (event) {
+    var keyCode = event.keyCode;
+    var action = navKeys[keyCode];
+    if (action && isVisible && session && !event.repeat && !navigationPending) {
+      navigationPending = true;
+      request('navigate', { action: action })
+        .then(function () {}, report)
+        .then(function () {
+          navigationPending = false;
+        });
+    }
+    if (keyCode === 461 || keyCode === 27) {
+      if (feedback.importInfo) {
+        event.preventDefault();
+        enqueue(function () {
+          return request('closeImport').then(apply);
+        });
+      }
+      return;
+    }
+    if ([37, 38, 39, 40].indexOf(keyCode) < 0) return;
+    var current = document.activeElement;
+    var horizontal = keyCode === 37 || keyCode === 39;
+    var forward = keyCode === 39 || keyCode === 40;
+    var bounds = current.getBoundingClientRect();
+    var target = null,
+      best = Infinity;
+    Array.prototype.forEach.call(
+      document.querySelectorAll('button'),
+      function (button) {
+        if (button === current) return;
+        var box = button.getBoundingClientRect();
+        var x = (box.left + box.right - bounds.left - bounds.right) / 2;
+        var y = (box.top + box.bottom - bounds.top - bounds.bottom) / 2;
+        var distance = (horizontal ? x : y) * (forward ? 1 : -1);
+        var offset = Math.abs(horizontal ? y : x);
+        if (distance < 4 || (horizontal && offset > 25)) return;
+        var score = distance + 3 * offset;
+        if (score < best) {
+          best = score;
+          target = button;
+        }
+      }
+    );
+    event.preventDefault();
+    (
+      target || (current.tagName === 'BUTTON' ? current : byId('toggle'))
+    ).focus();
+  });
+
+  function heartbeat() {
+    return request('visible', { visible: isVisible }).then(function (state) {
+      apply(state);
+      if (!appOpened && isVisible) {
+        appOpened = true;
+        return setEnabled(state.enabled);
+      }
+    });
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    isVisible = !document.hidden;
+    if (!isVisible) {
+      // Revoke the foreground lease promptly, even if another request is pending.
+      request('visible', { visible: false }).catch(function () {});
+    } else scheduleHeartbeat();
+  });
+  window.addEventListener('pagehide', function () {
+    isVisible = false;
+    request('visible', { visible: false }).catch(function () {});
+  });
+
+  render();
+  byId('toggle').focus();
+  function scheduleHeartbeat() {
+    if (!isVisible || heartbeatPending) return;
+    heartbeatPending = true;
+    enqueue(heartbeat).then(function () {
+      heartbeatPending = false;
+    });
+  }
+  scheduleHeartbeat();
+  setInterval(scheduleHeartbeat, 850);
+})();

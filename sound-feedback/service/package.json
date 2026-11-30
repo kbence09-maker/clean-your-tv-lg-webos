@@ -1,0 +1,5 @@
+{
+  "name": "io.github.kbence09.soundfeedback.service",
+  "version": "1.0.0",
+  "main": "service.js"
+}

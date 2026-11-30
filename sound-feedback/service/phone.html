@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="hu">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Saját hang feltöltése</title>
+  <style>
+    body{font:1rem system-ui,sans-serif;background:#151c2b;color:#eef2ff;margin:2rem auto;padding:0 1rem;max-width:32rem}label,button{display:block;margin-top:1rem}input,select,button{box-sizing:border-box;width:100%;font:inherit;padding:.65rem}p{line-height:1.5}
+  </style>
+  <h1>Saját hang feltöltése</h1>
+  <p>
+    Válassz egy 16 bites PCM WAV fájlt. A hang legfeljebb fél másodperces lehet.
+  </p>
+  <form id="upload">
+    <label
+      >Művelet
+      <select id="action">
+        <option>MOVE</option>
+        <option>SELECT</option>
+        <option>BACK</option>
+        <option>HOME</option>
+      </select></label
+    >
+    <label
+      >A tévén látható PIN
+      <input
+        id="pin"
+        type="password"
+        inputmode="numeric"
+        pattern="[0-9]{6}"
+        maxlength="6"
+        required
+    /></label>
+    <label
+      >WAV-fájl <input id="file" type="file" accept=".wav,audio/wav" required
+    /></label>
+    <button id="send">Feltöltés a tévére</button>
+  </form>
+  <p id="status" role="status"></p>
+  <script>
+    document.getElementById('upload').addEventListener('submit', async function (event) {
+      event.preventDefault();
+      var get = document.getElementById.bind(document);
+      var button = get('send'), file = get('file').files[0], status = get('status');
+      if (!file || file.size > 131072) { status.textContent = 'A fájl túl nagy vagy hiányzik.'; return; }
+      button.disabled = true;
+      try {
+        var response = await fetch('/' + get('action').value, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream', 'X-Feedback-Pin': get('pin').value },
+          body: file
+        });
+        status.textContent = await response.text();
+        if (response.ok) get('file').value = '';
+      } catch (_) { status.textContent = 'A tévé nem érhető el, vagy az importálás lejárt.'; }
+      finally { button.disabled = false; }
+    });
+  </script>
+</html>

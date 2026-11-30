@@ -1,0 +1,6 @@
+{
+  "id": "io.github.kbence09.soundfeedback.service",
+  "description": "Samsung Sound Feedback navigation audio",
+  "services": [{"name": "io.github.kbence09.soundfeedback.service"}],
+  "requiredACG": ["activity.operation"]
+}
