@@ -30,11 +30,10 @@ jobs:
       - name: Test and build the official webOS package
         run: |
           npm install --global --no-audit --no-fund @webos-tools/cli@3.2.6
-          python sound-feedback/tests/input_test.py
           node --test sound-feedback/tests/*.test.cjs
           python sound-feedback/build.py --output dist/sound-feedback
           python sound-feedback/tests/package_test.py dist/sound-feedback/*.ipk
-          cp sound-feedback/UTMUTATO.hu.md dist/sound-feedback/
+          cp sound-feedback/{UTMUTATO.hu.md,VALTOZASNAPLO.hu.md} dist/sound-feedback/
           cd dist/sound-feedback
           sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@v4
@@ -48,12 +47,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          tag=samsung-sound-feedback-v1.0.1
-          files=(io.github.kbence09.soundfeedback_1.0.1_all.ipk SHA256SUMS UTMUTATO.hu.md)
+          tag=samsung-sound-feedback-v1.0.2
+          files=(io.github.kbence09.soundfeedback_1.0.2_all.ipk SHA256SUMS UTMUTATO.hu.md VALTOZASNAPLO.hu.md)
           if ! gh release view "$tag" --json isDraft,targetCommitish > "$RUNNER_TEMP/release.json"; then
             gh release create "$tag" --draft --latest=false --target "$GITHUB_SHA" \
-              --title 'Samsung Sound Feedback 1.0.1 – LG webOS' \
-              --notes 'Root nélküli Homebrew LG webOS-hez, saját hangokkal és helyi WAV-importtal. Az LG Home mód és a fizikai tévés működés készüléktesztet igényel.'
+              --title 'Samsung Sound Feedback 1.0.2 – LG webOS' \
+              --notes 'SSAP-vezérelt háttéréletciklus, közvetlen olvasó és részletes hozzáférési diagnosztika. Az LG Home hangja és a jail tényleges hozzáférése készüléktesztet igényel.'
             gh release view "$tag" --json isDraft,targetCommitish > "$RUNNER_TEMP/release.json"
           fi
           jq -e --arg sha "$GITHUB_SHA" '.isDraft and .targetCommitish == $sha' "$RUNNER_TEMP/release.json"

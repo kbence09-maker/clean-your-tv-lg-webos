@@ -1,8 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
-const { EventEmitter } = require('node:events');
-const { PassThrough } = require('node:stream');
 const child = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -13,7 +11,11 @@ test('authorized session and per-action sound; background stays silent without b
   const played = [];
   let worker,
     media,
-    foreground,
+    foreground = {
+      returnValue: true,
+      appId: 'io.github.kbence09.soundfeedback'
+    },
+    openError = null,
     stopped = 0;
   const join = path.join;
   const dir = fs.mkdtempSync(join(os.tmpdir(), 'feedback-service-'));
@@ -22,7 +24,7 @@ test('authorized session and per-action sound; background stays silent without b
     first === originalService && rest[0] === 'state'
       ? dir
       : join(first, ...rest);
-  const original = [Module._load, child.spawn, child.execFile];
+  const original = [Module._load, child.execFile];
   class MockService {
     register(name, fn) {
       handlers.set(name, fn);
@@ -32,8 +34,7 @@ test('authorized session and per-action sound; background stays silent without b
     }
     activityManager = {
       create(name, cb) {
-        assert.equal(name.activity.type.background, true);
-        assert.equal(name.activity.type.persist, false);
+        assert.equal(name, 'io.github.kbence09.soundfeedback.listening');
         setImmediate(() => cb({ activityId: 42 }));
       },
       complete() {}
@@ -42,6 +43,20 @@ test('authorized session and per-action sound; background stays silent without b
   Module._load = function (name, ...args) {
     if (name === 'webos-service') return MockService;
     if (name === './vendor/ws') return {};
+    if (name === './evdev')
+      return {
+        errno: (error) => error.code,
+        start(onAction) {
+          if (openError) throw Object.assign(Error(), { code: openError });
+          worker = onAction;
+          return {
+            stop() {
+              worker = null;
+              stopped++;
+            }
+          };
+        }
+      };
     if (name === './ssap')
       return {
         credentials() {},
@@ -66,18 +81,6 @@ test('authorized session and per-action sound; background stays silent without b
         }
       };
     return original[0].call(this, name, ...args);
-  };
-  child.spawn = (name, args, options) => {
-    assert.equal(name, 'python3');
-    assert.equal(options.stdio[0], 'pipe');
-    worker = Object.assign(new EventEmitter(), {
-      stdin: new PassThrough(),
-      stdout: new PassThrough(),
-      kill() {
-        stopped++;
-      }
-    });
-    return worker;
   };
   child.execFile = (program, args, options, cb) => {
     if (program === 'pactl')
@@ -129,8 +132,14 @@ test('authorized session and per-action sound; background stays silent without b
     assert.equal(played.length, 1);
     assert.equal(played[0][0], '--volume=32768');
     assert.match(played[0][1], /bright-HOME\.wav$/);
-    await request('visible', { visible: false });
-    worker.stdout.write('READY\n');
+    // Some TV Home overlays leave the application visibility flag true.
+    foreground = { returnValue: true, appId: 'com.webos.app.home' };
+    await pause(950);
+    assert.equal(typeof worker, 'function');
+    assert.equal(
+      (await request('status')).diagnostics.readerGate,
+      'reader-armed'
+    );
 
     for (const [answer, streams, guard] of [
       [
@@ -146,18 +155,23 @@ test('authorized session and per-action sound; background stays silent without b
       [{ returnValue: false }, '', 'foreground-denied'],
       [{ returnValue: true, appId: 'hdmi.app' }, '', 'other-app']
     ]) {
+      if (!worker) {
+        foreground = { returnValue: true, appId: 'com.webos.app.home' };
+        await pause(950);
+      }
       foreground = answer;
       media = streams;
       await pause(135);
-      worker.stdout.write('MOVE\n');
+      worker('MOVE');
       await pause();
       assert.equal((await request('status')).guard, guard);
       assert.equal(played.length, 1);
     }
     media = '';
     foreground = { returnValue: true, appId: 'com.webos.app.home' };
+    await pause(950);
     await pause(135);
-    worker.stdout.write('SELECT\n');
+    worker('SELECT');
     await pause();
     assert.match(played[1][1], /warm-SELECT\.wav$/);
     const diag = (await request('status')).diagnostics;
@@ -165,12 +179,21 @@ test('authorized session and per-action sound; background stays silent without b
     assert.equal(diag.background, 'played');
     assert.equal(diag.activity, 'held');
     await request('configure', { ...config, enabled: false });
-    worker.stdout.write('MOVE\n');
-    await pause();
-    assert.equal(stopped, 1);
+    assert.equal(worker, null);
+    assert.ok(stopped >= 1);
     assert.equal(played.length, 2);
+    openError = 'EACCES';
+    await request('configure', config);
+    await pause();
+    const denied = (await request('status')).diagnostics;
+    assert.equal(denied.input, 'INPUT_EACCES');
+    assert.equal(denied.background, 'INPUT_EACCES');
+    assert.equal(denied.identity.uid, process.getuid());
+    await request('configure', { ...config, enabled: false });
   } finally {
-    [Module._load, child.spawn, child.execFile] = original;
+    if (handlers.has('configure'))
+      await request('configure', { ...config, enabled: false });
+    [Module._load, child.execFile] = original;
     path.join = join;
     fs.rmSync(dir, { recursive: true, force: true });
   }

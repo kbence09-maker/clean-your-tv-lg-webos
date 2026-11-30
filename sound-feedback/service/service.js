@@ -3,7 +3,8 @@
 var Service = require('webos-service');
 var child = require('child_process');
 var path = require('path');
-var readline = require('readline');
+var reader = require('./evdev');
+var access = require('./access');
 var appId = 'io.github.kbence09.soundfeedback';
 var service = new Service(appId + '.service');
 var fs = require('fs');
@@ -18,7 +19,8 @@ var fields = [
   'pulse',
   'audio',
   'last',
-  'background'
+  'background',
+  'readerGate'
 ];
 var diagnostic = {
   activity: 'inactive',
@@ -28,7 +30,8 @@ var diagnostic = {
   pulse: 'idle',
   audio: 'idle',
   last: 'idle',
-  background: 'idle'
+  background: 'idle',
+  readerGate: 'disabled'
 };
 var sessionId = crypto.randomBytes(8).toString('hex');
 var history = null;
@@ -65,6 +68,12 @@ function trace(field, value) {
     }
   }, 650);
 }
+var serviceIdentity = access.identity();
+var hardware = null;
+var checkingHardware = false;
+var homeForeground = false;
+var foregroundTimer = null;
+var foregroundEpoch = 0;
 var pairingActivity = null;
 var pairingPending = false;
 var ssapApi = require('./ssap');
@@ -76,7 +85,11 @@ var ssap = ssapApi.create(
   ssapApi.credentials(path.join(stateDir, 'ssap.json')),
   function (reason) {
     trace('ssap', reason);
-    if (reason !== 'connected') foregroundApp = null;
+    if (reason !== 'connected') {
+      foregroundApp = null;
+      homeForeground = false;
+      updateListener();
+    }
     if (
       reason !== 'connecting' &&
       reason !== 'pair-prompt' &&
@@ -133,6 +146,10 @@ function completeActivity(item) {
 function clearActivity() {
   var item = activity;
   activity = null;
+  foregroundEpoch++;
+  clearTimeout(foregroundTimer);
+  foregroundTimer = null;
+  homeForeground = false;
   trace('activity', 'inactive');
   completeActivity(item);
 }
@@ -144,7 +161,11 @@ function requestActivity() {
   guardState = 'starting';
   var settled = false;
   function receive(item) {
-    var usable = item && item.returnValue !== false && !!item.activityId;
+    var usable =
+      item &&
+      item.returnValue !== false &&
+      ((typeof item.activityId === 'number' && item.activityId >= 0) ||
+        (typeof item.activityId === 'string' && item.activityId.length > 0));
     if (settled) {
       if (usable) completeActivity(item);
       return;
@@ -159,31 +180,22 @@ function requestActivity() {
         'activity',
         usable ? 'inactive' : item ? 'denied' : 'activity-timeout'
       );
+      if (enabled && settings.scope === 'home')
+        trace('background', diagnostic.activity);
+      updateListener();
       return;
     }
     activity = item;
-    trace('activity', 'held');
-    ssap.connect(false);
-    guardState = 'guarded';
-    updateListener();
+    trace('activity', item.isDummyActivity ? 'held-library' : 'held');
+    trace('background', 'waiting-home');
+    guardState = 'waiting-home';
+    watchForeground(++foregroundEpoch);
   }
   var deadline = setTimeout(function () {
     receive(null);
   }, 3000);
   try {
-    service.activityManager.create(
-      {
-        activity: {
-          name: appId + '.listening',
-          description: 'Navigation feedback session',
-          type: { background: true, persist: false, explicit: true }
-        },
-        start: true,
-        replace: true,
-        subscribe: true
-      },
-      receive
-    );
+    service.activityManager.create(appId + '.listening', receive);
   } catch (_) {
     receive(null);
   }
@@ -195,58 +207,72 @@ function visible() {
 
 function stopListener() {
   if (worker) {
-    var current = worker;
+    worker.stop();
     worker = null;
-    current.stdin.end();
-    current.kill();
   }
   listenerState = 'stopped';
 }
 
 function updateListener() {
-  var active = enabled && !visible() && settings.scope === 'home' && activity;
-  if (!active) {
+  var gate =
+    !enabled || settings.scope !== 'home'
+      ? 'disabled'
+      : !activity
+        ? activityPending
+          ? 'requesting'
+          : 'no-activity'
+        : !homeForeground
+          ? 'waiting-home'
+          : 'reader-armed';
+  trace('readerGate', gate);
+  if (gate !== 'reader-armed') {
     stopListener();
     return;
   }
   if (worker || listenerState === 'unavailable') return;
   listenerState = 'starting';
   trace('input', 'starting');
-  var current = child.spawn(
-    'python3',
-    ['-I', path.join(__dirname, 'input.py')],
-    {
-      stdio: ['pipe', 'pipe', 'ignore']
-    }
-  );
-  worker = current;
-  current.stdin.on('error', function () {});
-  var inputError;
-  function lost(error) {
-    if (worker !== current) return;
+  function failed(result) {
     worker = null;
     listenerState = 'unavailable';
-    trace(
-      'input',
-      inputError ||
-        (error && error.code === 'ENOENT' ? 'python-missing' : 'worker-exited')
-    );
+    trace('input', result);
+    trace('background', result);
   }
-  current.on('exit', lost);
-  current.on('error', lost);
-  var lines = readline.createInterface({
-    input: current.stdout,
-    crlfDelay: Infinity
-  });
-  lines.on('line', function (action) {
-    if (worker !== current) return;
-    if (action === 'READY') {
-      listenerState = 'ready';
-      trace('input', 'ready');
-    } else if (/^INPUT_[A-Z0-9]{1,16}$/.test(action)) {
-      inputError = action;
-      trace('input', action);
-    } else if (listenerState === 'ready') feedback(action, 'worker');
+  try {
+    worker = reader.start(function (action) {
+      feedback(action, 'worker');
+    }, failed);
+    listenerState = 'ready';
+    trace('input', 'ready');
+    trace('background', 'awaiting-input');
+  } catch (error) {
+    failed('INPUT_' + reader.errno(error));
+  }
+}
+
+function observeForeground(state, app) {
+  foregroundApp = app || null;
+  homeForeground = state === 'guarded';
+  trace('foreground', state);
+  updateListener();
+  if (!homeForeground && playing && playing.background) stopSound();
+}
+
+function watchForeground(epoch) {
+  if (epoch !== foregroundEpoch || !activity) return;
+  ssap.query(function (state, app) {
+    if (epoch !== foregroundEpoch || !activity) return;
+    observeForeground(state, app);
+    if (
+      !homeForeground &&
+      state !== 'other-app' &&
+      (diagnostic.background === 'waiting-home' ||
+        diagnostic.background === 'idle')
+    )
+      trace('background', state);
+    foregroundTimer = setTimeout(function () {
+      watchForeground(epoch);
+    }, 900);
   });
 }
 
@@ -314,6 +340,7 @@ function play(action, inBackground) {
       }
     }
   );
+  current.background = inBackground === true;
   playing = current;
 }
 
@@ -326,10 +353,12 @@ function feedback(action, source) {
   }
   if (playing || checking || now() - lastSound < 120) return;
   if (source !== 'worker') {
-    if (visible() && (enabled || source === 'preview')) play(action);
+    if (!homeForeground && visible() && (enabled || source === 'preview'))
+      play(action);
     return;
   }
-  if (visible() || !enabled || !activity || settings.scope !== 'home') return;
+  if (!homeForeground || !enabled || !activity || settings.scope !== 'home')
+    return;
   checking = true;
   var token = generation;
   lastSound = now();
@@ -339,30 +368,30 @@ function feedback(action, source) {
     ['list', 'short', 'sink-inputs'],
     { timeout: 350, maxBuffer: 4096 },
     function (error, stdout, stderr) {
-      if (token !== generation || visible()) {
+      if (token !== generation || !homeForeground) {
         checking = false;
         return;
       }
-      if (error || stdout.trim()) {
+      var result = access.pulse(error, stdout, stderr);
+      trace('pulse', result);
+      if (result !== 'clear' && result !== 'clear-warning') {
         checking = false;
-        var result = error
-          ? error.code === 'ENOENT'
-            ? 'pactl-missing'
-            : 'media-unavailable'
-          : 'media-active';
         guardState = result;
-        trace('pulse', result);
         trace('last', result);
         trace('background', result);
         return;
       }
-      trace('pulse', stderr && stderr.trim() ? 'clear-warning' : 'clear');
       ssap.query(function (state, app) {
         checking = false;
-        if (token !== generation || visible() || !enabled || !activity) return;
+        if (
+          token !== generation ||
+          !enabled ||
+          !activity ||
+          settings.scope !== 'home'
+        )
+          return;
         guardState = state;
-        foregroundApp = app || null;
-        trace('foreground', state);
+        observeForeground(state, app);
         if (state === 'guarded') play(action, true);
         else {
           trace('last', state);
@@ -383,7 +412,14 @@ function state() {
     importInfo: receiver.info(),
     imported: actions.filter(receiver.available),
     diagnostics: Object.assign(
-      { sessionId: sessionId, previous: history, foregroundApp: foregroundApp },
+      {
+        sessionId: sessionId,
+        previous: history,
+        foregroundApp: foregroundApp,
+        identity: serviceIdentity,
+        hardware: hardware,
+        checkingHardware: checkingHardware
+      },
       diagnostic
     )
   };
@@ -518,4 +554,20 @@ register('probeForeground', function () {
     foregroundApp = app || null;
     trace('foreground', result);
   });
+});
+
+register('probeHardware', function () {
+  if (!visible()) return { returnValue: false, reason: 'hidden' };
+  if (checkingHardware) return;
+  checkingHardware = true;
+  return access.check(child.execFile).then(
+    function (result) {
+      hardware = result;
+      checkingHardware = false;
+    },
+    function (error) {
+      checkingHardware = false;
+      throw error;
+    }
+  );
 });

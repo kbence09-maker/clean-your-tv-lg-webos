@@ -93,6 +93,17 @@
   var diagnosticsOpen = false;
   var codes = {
     inactive: 'Inaktív',
+    'held-library': 'A szolgáltatáskönyvtár helyi aktivitása él',
+    disabled: 'A háttérmód ki van kapcsolva',
+    'no-activity': 'A szolgáltatás háttéraktivitása nem él',
+    'waiting-home': 'Az SSAP még nem igazolta az LG Home előterét',
+    'reader-armed': 'Az SSAP igazolta az LG Home előterét',
+    'awaiting-input': 'Az event0 nyitva van, távirányító-eseményre vár',
+    'pactl-timeout': 'A pactl időtúllépéssel állt le',
+    available: 'Elindítható',
+    INPUT_ENODEV: 'Az event0 nem használható karaktereszköz',
+    INPUT_EOF: 'Az event0 olvasása véget ért',
+    INPUT_LAYOUT: 'Váratlan Linux bemeneti rekordméret',
     idle: 'Még nem történt ellenőrzés',
     requesting: 'A szolgáltatás háttérfutási engedélyt kér',
     held: 'A munkamenet háttéraktivitása él',
@@ -160,7 +171,8 @@
     if (!diagnosticsOpen) return;
     var rows = [
       ['Háttéraktivitás', data.activity],
-      ['Távirányító-olvasó', data.input],
+      ['Olvasó indítási feltétele', data.readerGate],
+      ['Távirányító-olvasó utolsó állapota', data.input],
       ['SSAP-kapcsolat', data.ssap],
       ['Előtér', data.foreground],
       ['Előtér alkalmazásazonosítója', data.foregroundApp || '—'],
@@ -169,6 +181,26 @@
       ['Utolsó háttérkísérlet', data.background],
       ['Utolsó hangdöntés', data.last]
     ];
+    var who = data.identity;
+    if (who) {
+      rows.push(['Szolgáltatás UID / GID', who.uid + ' / ' + who.gid]);
+      rows.push(['Tényleges UID / GID', who.euid + ' / ' + who.egid]);
+      rows.push(['Csoportazonosítók', who.groups.join(', ')]);
+    }
+    var hardware = data.hardware;
+    if (hardware) {
+      var device = hardware.device;
+      rows.push(['event0 olvasási próba', device.access]);
+      rows.push([
+        'event0 tulajdonos / csoport / mód',
+        device.statError ||
+          device.uid + ' / ' + device.gid + ' / ' + device.mode
+      ]);
+      rows.push(['paplay futtatható', hardware.paplay]);
+      rows.push(['PulseAudio próba', hardware.pulse]);
+      rows.push(['Python 3 (az 1.0.1 régi olvasója)', hardware.python]);
+    }
+    if (data.checkingHardware) rows.push(['Eszközpróba', 'Folyamatban']);
     if (data.previous)
       rows.push([
         'Előző szolgáltatáspéldány',
@@ -293,6 +325,10 @@
         return request('pair').then(apply);
       case 'probe':
         return request('probeForeground').then(apply);
+      case 'hardware':
+        diagnosticsOpen = true;
+        renderDiagnostics();
+        return request('probeHardware').then(apply);
       case 'diagnostics':
         diagnosticsOpen = !diagnosticsOpen;
         renderDiagnostics();

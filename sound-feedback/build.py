@@ -17,7 +17,7 @@ sys.path.insert(0, str(SOURCE.parent))
 from cytv.package import ar, read_ar, IPK_MTIME
 
 APP = ('appinfo.json', 'app.js', 'index.html', 'style.css', 'icon.png', 'largeIcon.png')
-SERVICE = ('services.json', 'package.json', 'service.js', 'input.py', 'importer.js', 'phone.html', 'ssap.js')
+SERVICE = ('services.json', 'package.json', 'service.js', 'evdev.js', 'access.js', 'importer.js', 'phone.html', 'ssap.js')
 
 
 def writable_state(raw, service_id):

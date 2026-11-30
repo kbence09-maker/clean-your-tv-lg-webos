@@ -60,7 +60,7 @@ function create(WebSocket, address, store, onChange) {
     if (!pending) return;
     session.pending = null;
     clearTimeout(pending.timer);
-    pending.done(reason, appId);
+    pending.waiters.forEach((done) => done(reason, appId));
   }
 
   function close(reason = 'inactive') {
@@ -241,13 +241,13 @@ function create(WebSocket, address, store, onChange) {
     }
     const session = link;
     if (session.pending) {
-      done('foreground-busy');
+      session.pending.waiters.push(done);
       return;
     }
     const id = 'foreground-' + ++sequence;
     session.pending = {
       id,
-      done,
+      waiters: [done],
       timer: setTimeout(() => settle(session, 'foreground-timeout'), 550)
     };
     try {

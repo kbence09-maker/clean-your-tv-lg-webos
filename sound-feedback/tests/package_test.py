@@ -27,7 +27,7 @@ def verify(filename):
         assert appinfo['id'] == app_id and appinfo['title'] == 'Samsung Sound Feedback'
         assert service_id in package['services']
         assert json.loads(read(service + '/services.json'))['id'] == service_id
-        assert all(service + '/' + file in files for file in ['service.js', 'input.py', 'importer.js', 'phone.html', 'ssap.js', 'vendor/ws/index.js', 'vendor/ws/LICENSE'])
+        assert all(service + '/' + file in files for file in ['service.js', 'evdev.js', 'access.js', 'importer.js', 'phone.html', 'ssap.js', 'vendor/ws/index.js', 'vendor/ws/LICENSE'])
         state = files[service + '/state']
         assert state.isdir() and (state.uid, state.gid, state.mode) == (5999, 5000, 0o2770)
         assert [name for name in files if name.startswith(service + '/state/')] == [service + '/state/README.txt']
