@@ -1,0 +1,104 @@
+name: Duna Glass webOS release
+
+on:
+  push:
+    branches: [hu/duna-glass-actions]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: duna-glass-release
+  cancel-in-progress: false
+
+env:
+  DUNA_SOURCE: c89de670c5df7c6e6c90ffc5b0740ffbd437e714
+  DUNA_TAG: duna-glass-v1.0.0
+
+jobs:
+  release:
+    if: github.repository == 'kbence09-maker/clean-your-tv-lg-webos' && github.ref == 'refs/heads/hu/duna-glass-actions'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DUNA_SOURCE }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build No-root Home for both resolutions
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          python -m pip install -r scripts/build-requirements.txt
+          npm run lint:compat
+          python scripts/build-duna-home.py --output dist/duna
+      - name: Assemble and verify the recovery bundle
+        working-directory: dist/duna
+        run: |
+          mkdir upstream
+          cat > upstream/SHA256SUMS <<'SUMS'
+          24a442c7b3d4cf4e963f13acb825bf93cc788623a836500cb4e754e5b9a2cca0  com.gathin.tvhome_1.23.1_720p_all.ipk
+          5789d87e1011b24ac00c4b4193f0bffd7dc440f97485ee8d69f3d0040876491d  com.gathin.tvhome_1.23.1_all.ipk
+          e11dc3fe25a642c8bb4e3f33449b1c09e6643146e2cb0798c92d4e25688b4806  com.local.nativehome_0.11.8_arm.ipk
+          SUMS
+          (
+            cd upstream
+            while read -r checksum file; do
+              curl --fail --silent --show-error --location --retry 3 \
+                "https://github.com/Razdva122/clean-your-tv-lg-webos/releases/download/v1.31.0/$file" \
+                --output "$file"
+            done < SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
+          sha256sum -c SHA256SUMS
+          sed -E 's|\]\(((MANUAL_INSTALL\|INSTALL\|MAINTENANCE)\.md)|](https://github.com/Razdva122/clean-your-tv-lg-webos/blob/v1.31.0/docs/\1|g' \
+            ../../docs/DUNA-GLASS.hu.md > UTMUTATO.hu.md
+          zip -q -0 -r Duna-Glass-webOS.zip upstream SHA256SUMS UTMUTATO.hu.md ./*_duna_*_all.ipk
+          unzip -tq Duna-Glass-webOS.zip
+      - name: Retain the downloadable files
+        uses: actions/upload-artifact@v4
+        with:
+          name: Duna-Glass-webOS
+          path: |
+            dist/duna/*_duna_*_all.ipk
+            dist/duna/Duna-Glass-webOS.zip
+            dist/duna/SHA256SUMS
+            dist/duna/UTMUTATO.hu.md
+          if-no-files-found: error
+      - name: Upload, verify and publish the GitHub Release
+        working-directory: dist/duna
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          files=(
+            com.gathin.tvhome_1.23.1_duna_1080p_all.ipk
+            com.gathin.tvhome_1.23.1_duna_720p_all.ipk
+            Duna-Glass-webOS.zip SHA256SUMS UTMUTATO.hu.md
+          )
+          if ! gh release view "$DUNA_TAG" --json isDraft,targetCommitish > "$RUNNER_TEMP/duna-release.json"; then
+            gh release create "$DUNA_TAG" --draft --latest=false --target "$DUNA_SOURCE" \
+              --title 'Duna Glass 1.0.0 – LG webOS' \
+              --notes 'Magyar, root nélküli LG webOS kezdőfelület. A ZIP az eredeti visszaállító csomagokat is tartalmazza.'
+            gh release view "$DUNA_TAG" --json isDraft,targetCommitish > "$RUNNER_TEMP/duna-release.json"
+          fi
+          if ! jq -e --arg sha "$DUNA_SOURCE" '.isDraft and .targetCommitish == $sha' "$RUNNER_TEMP/duna-release.json"; then
+            echo 'A kiadás már nyilvános, vagy másik commitra mutat.' >&2
+            exit 1
+          fi
+          gh release upload "$DUNA_TAG" "${files[@]}" --clobber
+          gh api "repos/$GH_REPO/releases" --jq ".[] | select(.tag_name == \"$DUNA_TAG\") | .assets[]" > "$RUNNER_TEMP/duna-assets.jsonl"
+          for name in "${files[@]}"; do
+            hash=$(sha256sum "$name" | cut -d ' ' -f 1)
+            jq -s -e --arg name "$name" --arg digest "sha256:$hash" \
+              'any(.[]; .name == $name and .state == "uploaded" and .digest == $digest)' \
+              "$RUNNER_TEMP/duna-assets.jsonl"
+          done
+          gh release edit "$DUNA_TAG" --draft=false --latest=false
+          gh release view "$DUNA_TAG" --json isDraft,url --jq 'select(.isDraft == false) | .url'
