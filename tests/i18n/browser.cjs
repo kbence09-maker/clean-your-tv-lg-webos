@@ -1,6 +1,17 @@
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
 const base = process.env.PREVIEW_URL || 'http://127.0.0.1:8876';
+async function useSystemLocale(page) {
+  // Exercise automatic system-locale resolution independently of the edition default.
+  await page.route('**/launcher/config.js', async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    await route.fulfill({
+      response,
+      body: body + '\nwindow.CYTV_HOME_DEFAULTS.language = null;'
+    });
+  });
+}
 (async () => {
   const browser = await chromium.launch({ headless: true, channel: 'chrome' });
   try {
@@ -14,6 +25,7 @@ const base = process.env.PREVIEW_URL || 'http://127.0.0.1:8876';
       it: 'Impostazioni',
       ko: '설정',
       hi: 'सेटिंग्स',
+      hu: 'Beállítások',
       pl: 'Ustawienia',
       ro: 'Setări',
       ru: 'Настройки',
@@ -22,21 +34,14 @@ const base = process.env.PREVIEW_URL || 'http://127.0.0.1:8876';
     };
     for (const edition of ['launcher', 'root-launcher'])
       for (const [locale, label] of Object.entries(samples)) {
+        if (locale === 'hu' && edition !== 'launcher') continue;
         const context = await browser.newContext({
           viewport: { width: 1920, height: 1080 },
           locale
         });
         const page = await context.newPage(),
           errors = [];
-        // Exercise automatic system-locale resolution independently of the edition default.
-        await page.route('**/launcher/config.js', async (route) => {
-          const response = await route.fetch();
-          const body = await response.text();
-          await route.fulfill({
-            response,
-            body: body + '\nwindow.CYTV_HOME_DEFAULTS.language = null;'
-          });
-        });
+        await useSystemLocale(page);
         page.on('pageerror', (e) => errors.push(e.message));
         page.on('response', (r) => {
           if (r.status() >= 400 && r.url().includes('/fonts/'))
@@ -156,7 +161,7 @@ const base = process.env.PREVIEW_URL || 'http://127.0.0.1:8876';
         await page.locator('[data-category=language]').click();
         assert.equal(
           await page.locator('#settingsLanguageChoices button').count(),
-          15,
+          edition === 'launcher' ? 16 : 15,
           'languages are directly available in the category'
         );
         assert.equal(
@@ -258,7 +263,7 @@ const base = process.env.PREVIEW_URL || 'http://127.0.0.1:8876';
         await context.close();
       }
     console.log(
-      'PASS fourteen TV languages, app name preservation, inline remote navigation, persisted override and automatic reset'
+      'PASS TV languages, app name preservation, inline remote navigation, persisted override and automatic reset'
     );
     for (const edition of ['launcher', 'root-launcher']) {
       const context = await browser.newContext({
@@ -267,6 +272,7 @@ const base = process.env.PREVIEW_URL || 'http://127.0.0.1:8876';
         timezoneId: 'UTC'
       });
       const page = await context.newPage();
+      await useSystemLocale(page);
       await page.clock.setFixedTime(new Date('2026-11-07T13:40:36Z'));
       await page.goto(base + '/' + edition + '/index.html');
       await page.locator('#tiles .add-app').waitFor();
