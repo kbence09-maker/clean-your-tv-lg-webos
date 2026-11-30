@@ -96,7 +96,7 @@ HomeI18n.add({
     'Auto-renewal off': 'Automatikus megújítás kikapcsolva',
     'Automatic': 'Automatikus',
     'Automatic (TV locale)': 'Automatikus (a tévé területi beállítása szerint)',
-    'Automatic (system language)': 'Alapértelmezett nyelv',
+    'Automatic (system language)': 'Automatikus (rendszernyelv)',
     'Available TV storage could not be determined.':
       'A rendelkezésre álló televíziós tárhelyet nem lehetett meghatározni.',
     'Available: {version}': 'Elérhető verzió: {version}',

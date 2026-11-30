@@ -52,6 +52,9 @@
     return null;
   }
   function preference() {
+    var fallback =
+      normalize(root.CYTV_HOME_DEFAULTS && root.CYTV_HOME_DEFAULTS.language) ||
+      'auto';
     try {
       var p = root.localStorage.getItem(key);
       return p === 'auto' ||
@@ -59,18 +62,14 @@
           return l.code === p;
         })
         ? p
-        : 'auto';
+        : fallback;
     } catch (_) {
-      return 'auto';
+      return fallback;
     }
   }
   function resolve() {
     var p = preference();
     if (p !== 'auto') return p;
-    var editionLanguage = normalize(
-      root.CYTV_HOME_DEFAULTS && root.CYTV_HOME_DEFAULTS.language
-    );
-    if (editionLanguage) return editionLanguage;
     if (systemLanguage) return normalize(systemLanguage) || 'en';
     var nav = root.navigator || {},
       choices =
