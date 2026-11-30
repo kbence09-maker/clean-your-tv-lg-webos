@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "themeApiVersion": 1,
+  "id": "builtin:duna-glass",
+  "title": "Duna Glass",
+  "description": "Duna Glass pairs a luminous blue horizon with a translucent app grid.",
+  "author": {
+    "name": "Duna Glass contributors"
+  },
+  "themeVersion": "1.0.0",
+  "layout": {
+    "preset": "dock-grid",
+    "columns": 5,
+    "spacingScale": 1,
+    "textScale": 1,
+    "focusScale": 1.07,
+    "allowColumnOverride": true,
+    "inputs": "menu",
+    "weather": {
+      "formats": [
+        "text"
+      ],
+      "scale": 1,
+      "padding": 0,
+      "icons": "fill"
+    }
+  },
+  "defaults": {
+    "wallpaperAssetId": "wallpaper",
+    "dim": 0,
+    "accent": "#a8e3ff"
+  },
+  "assets": [
+    {
+      "id": "wallpaper",
+      "path": "assets/duna.jpg",
+      "mediaType": "image/jpeg",
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "id": "preview",
+      "path": "assets/preview.jpg",
+      "mediaType": "image/jpeg",
+      "width": 960,
+      "height": 540
+    }
+  ],
+  "previewAssetId": "preview",
+  "license": {
+    "identifier": "MIT",
+    "textPath": "LICENSE.txt",
+    "creditsPath": "CREDITS.txt"
+  }
+}

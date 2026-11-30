@@ -1,0 +1,65 @@
+.ctv-home {
+  background-color: #0a162b;
+  color: #f3f9ff;
+}
+.ctv-ambient {
+  background-image: linear-gradient(0deg, transparent 0%, transparent 100%);
+}
+.ctv-greeting,
+.ctv-date {
+  color: #dcecff;
+}
+.ctv-clock,
+.ctv-hero {
+  color: #f3f9ff;
+  text-shadow: 0 2px 14px rgba(4, 10, 22, 0.65);
+}
+.ctv-dock {
+  background-color: rgba(13, 29, 55, 0.59);
+  background-image: linear-gradient(160deg, rgba(188, 228, 255, 0.26) 0%, transparent 52%, rgba(142, 188, 250, 0.09) 100%);
+  border-width: 1px; border-style: solid; border-color: rgba(208, 235, 255, 0.37);
+  border-radius: 42px;
+}
+.ctv-shortcut {
+  color: #f3f9ff;
+  background-color: rgba(15, 34, 57, 0.65);
+  background-image: linear-gradient(175deg, rgba(209, 239, 255, 0.27) 0%, transparent 86%);
+  border-width: 1px; border-style: solid; border-color: rgba(208, 235, 255, 0.43);
+  border-radius: 38px;
+}
+.ctv-card {
+  border-radius: 29px;
+  box-shadow: 0 0 0 1px rgba(225, 241, 255, 0.31), 0 8px 16px rgba(7, 14, 28, 0.39);
+}
+.ctv-focus {
+  background-color: rgba(130, 201, 255, 0.19);
+  background-image: linear-gradient(155deg, rgba(222, 246, 255, 0.54) 0%, transparent 47%, rgba(124, 180, 250, 0.28) 100%);
+  border-width: 2px; border-style: solid; border-color: #c8efff;
+  border-radius: 33px;
+  box-shadow: 0 0 17px rgba(126, 220, 255, 0.54);
+}
+.ctv-label {
+  color: #f3f9ff;
+  text-shadow: 0 2px 7px rgba(4, 10, 22, 0.85);
+}
+.ctv-inputs,
+.ctv-library-panel {
+  background-image: linear-gradient(145deg, #243f61 0%, #101e35 100%);
+  border-width: 1px; border-style: solid; border-color: rgba(208, 235, 255, 0.36);
+  border-radius: 32px;
+}
+.ctv-input-row,
+.ctv-library-row {
+  border-radius: 22px;
+  color: #f3f9ff;
+}
+.ctv-shortcut.is-focused,
+.ctv-input-row.is-focused,
+.ctv-library-row.is-focused {
+  background-color: #d4efff;
+  color: #0e233b;
+}
+.ctv-library-row.is-focused .ctv-label {
+  color: #0e233b;
+  text-shadow: 0 0 0 transparent;
+}
