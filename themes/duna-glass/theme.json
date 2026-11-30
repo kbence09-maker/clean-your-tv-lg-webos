@@ -5,7 +5,8 @@
   "title": "Duna Glass",
   "description": "Duna Glass pairs a luminous blue horizon with a translucent app grid.",
   "author": {
-    "name": "Duna Glass contributors"
+    "name": "Duna Glass contributors",
+    "url": "https://github.com/Razdva122/clean-your-tv-lg-webos"
   },
   "themeVersion": "1.0.0",
   "layout": {
