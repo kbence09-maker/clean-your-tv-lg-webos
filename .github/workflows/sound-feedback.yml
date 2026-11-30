@@ -47,12 +47,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          tag=samsung-sound-feedback-v1.0.2
-          files=(io.github.kbence09.soundfeedback_1.0.2_all.ipk SHA256SUMS UTMUTATO.hu.md VALTOZASNAPLO.hu.md)
+          tag=samsung-sound-feedback-v1.0.3
+          files=(io.github.kbence09.soundfeedback_1.0.3_all.ipk SHA256SUMS UTMUTATO.hu.md VALTOZASNAPLO.hu.md)
           if ! gh release view "$tag" --json isDraft,targetCommitish > "$RUNNER_TEMP/release.json"; then
             gh release create "$tag" --draft --latest=false --target "$GITHUB_SHA" \
-              --title 'Samsung Sound Feedback 1.0.2 – LG webOS' \
-              --notes 'SSAP-vezérelt háttéréletciklus, közvetlen olvasó és részletes hozzáférési diagnosztika. Az LG Home hangja és a jail tényleges hozzáférése készüléktesztet igényel.'
+              --title 'Samsung Sound Feedback 1.0.3 – LG webOS' \
+              --notes 'Teljes képernyős, távirányítóval görgethető diagnosztika és visszalépés.'
             gh release view "$tag" --json isDraft,targetCommitish > "$RUNNER_TEMP/release.json"
           fi
           jq -e --arg sha "$GITHUB_SHA" '.isDraft and .targetCommitish == $sha' "$RUNNER_TEMP/release.json"

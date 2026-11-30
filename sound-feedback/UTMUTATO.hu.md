@@ -9,16 +9,16 @@
 3. Cseréld a `lgtv` nevet a saját ares-eszközprofilodra, és futtasd:
 
    ```sh
-   ares-install -d lgtv io.github.kbence09.soundfeedback_1.0.2_all.ipk
+   ares-install -d lgtv io.github.kbence09.soundfeedback_1.0.3_all.ipk
    ares-launch -d lgtv io.github.kbence09.soundfeedback
    ```
 
 4. A **Próba** gombbal külön meghallgathatod a hangokat. A **Bekapcsolás** alaphelyzetben az alkalmazás saját menüjében ad visszajelzést. A **Kikapcsolás** leállítja a navigációs hangokat. A beállított hangerőt, hangokat és módot az alkalmazás megjegyzi.
 5. Az **LG Home mód** választható és kísérleti. A háttérszolgáltatás csak akkor engedi megszólalni a hangot, ha a párosított SSAP az LG Home-ot jelenti előtérben, és a PulseAudio sikeres, üres hangfolyamlistát ad. Az üres listát kísérő figyelmeztetést a diagnosztika külön mutatja. Ha bármelyik vizsgálat hibázik, csendben marad. A HOME gomb megnyomása néma maradhat alkalmazásból kilépve, amíg az LG Home nincs igazoltan előtérben.
 
-### Frissítés 1.0.1-ről
+### Frissítés 1.0.2-ről
 
-Telepítsd az 1.0.2 IPK-t a meglévő alkalmazásra az `ares-install` paranccsal. Az alkalmazás azonosítója, a beállítások böngészőtára és a WAV-fájlok szolgáltatáson belüli útvonala azonos. A csomag az adatkönyvtárban csak a korábbi tájékoztató fájlt szállítja. Az eltávolítás törölheti a helyi adatokat, ezért frissítés előtt tartsd meg a feltöltött WAV-ok telefonos eredetijét. A tényleges LG telepítő adatmegőrzését a készüléken kell ellenőrizni.
+Telepítsd az 1.0.3 IPK-t a meglévő alkalmazásra az `ares-install` paranccsal. Az alkalmazás azonosítója, a beállítások böngészőtára és a WAV-fájlok szolgáltatáson belüli útvonala azonos. A csomag az adatkönyvtárban csak a korábbi tájékoztató fájlt szállítja. Az eltávolítás törölheti a helyi adatokat, ezért frissítés előtt tartsd meg a feltöltött WAV-ok telefonos eredetijét. A tényleges LG telepítő adatmegőrzését a készüléken kell ellenőrizni.
 
 ### SSAP-párosítás és diagnosztika
 
@@ -28,7 +28,7 @@ Telepítsd az 1.0.2 IPK-t a meglévő alkalmazásra az `ares-install` paranccsal
 
 Az 1.0.2 időszakosan SSAP-on ellenőrzi, megjelent-e az LG Home. Az előtérváltozást akkor is felismerheti, ha a webböngésző az LG Home megjelenésekor még láthatónak jelzi az alkalmazást. Az olvasó csak a háttéraktivitás létrejötte és az LG Home azonosítása után nyitja meg az event0 eszközt. A hangtól továbbra is friss SSAP-válasz és sikeres, üres PulseAudio-hangfolyamlista szükséges. A kiadás Node.js-ből olvassa az eszközt, így külön `input.py` folyamat az 1.0.2-ben nem indul. A háttéraktivitás a szolgáltatás aktuális munkamenetére szól, és rendszerindítási bejegyzést nem hoz létre. [SSAP kliens és végpontok](https://github.com/home-assistant-libs/aiowebostv/blob/main/aiowebostv/endpoints.py) · [LG Activity Manager](https://webostv.developer.lge.com/develop/references/activity-manager)
 
-Az **Eszközök ellenőrzése** gomb az alkalmazás saját szolgáltatásából fut. Kiírja a valós és tényleges UID/GID-t, a csoportazonosítókat, az event0 tulajdonosát, csoportját, módját és az olvasási megnyitás eredményét. Külön mutatja a `paplay` futtathatóságát, a tényleges `pactl` próbát és a régi Python-olvasóhoz szükséges Python 3 elérhetőségét. A próba nem olvas távirányító-eseményeket és nem játszik le hangot. A diagnosztikai állapot a felületen olvasható akkor is, ha az eltérő SSH-felhasználó nem nyithatja meg a szolgáltatás privát fájlját.
+Az **Eszközök ellenőrzése** automatikusan megnyitja a teljes képernyős diagnosztikát. A **Fel** és **Le** gomb görget. A távirányító **Vissza** gombja vagy a fejléc **Vissza** gombja visszavisz az előző vezérlőre. A **Részletek** az utolsó eredményeket nyitja meg új ellenőrzés indítása nélkül. Az eszközpróba az alkalmazás saját szolgáltatásából fut. Kiírja a valós és tényleges UID/GID-t, a csoportazonosítókat, az event0 tulajdonosát, csoportját, módját és az olvasási megnyitás eredményét. Külön mutatja a `paplay` futtathatóságát, a tényleges `pactl` próbát és a régi Python-olvasóhoz szükséges Python 3 elérhetőségét. A próba nem olvas távirányító-eseményeket és nem játszik le hangot. A diagnosztikai állapot a felületen olvasható akkor is, ha az eltérő SSH-felhasználó nem nyithatja meg a szolgáltatás privát fájlját.
 
 A futó háttérmód leállításához nyisd meg újra az alkalmazást, és válaszd a **Kikapcsolás** gombot. Eltávolítás: `ares-install -d lgtv --remove io.github.kbence09.soundfeedback`. Eltávolításkor a tévén mentett egyéni hangok törlődhetnek.
 

@@ -1,4 +1,10 @@
-# Samsung Sound Feedback 1.0.2
+# Samsung Sound Feedback 1.0.3
+
+- Külön, teljes képernyős nézetben jelenik meg a diagnosztika. A távirányító Fel és Le gombja görget, a Vissza gomb pedig az előző vezérlőre visz.
+- Az **Eszközök ellenőrzése** azonnal megnyitja a nézetet. A beérkező eredmények és az állapotfrissítések megőrzik a görgetési helyet.
+- A többi funkcióra és a mentett adatok tárolására az 1.0.2 viselkedése érvényes.
+
+## Samsung Sound Feedback 1.0.2
 
 ## Háttérműködés és diagnosztika
 

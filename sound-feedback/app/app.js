@@ -91,6 +91,9 @@
   }
 
   var diagnosticsOpen = false;
+  var diagnosticsOpener;
+  var diagnosticsRows = '';
+  var hardwareMessage = '';
   var codes = {
     inactive: 'Inaktív',
     'held-library': 'A szolgáltatáskönyvtár helyi aktivitása él',
@@ -162,13 +165,13 @@
     byId('pair-status').textContent = data.ssap
       ? describe(data.ssap)
       : 'A párosításhoz hagyd jóvá a tévén megjelenő kérést.';
-    var list = byId('diagnostics');
-    list.hidden = !diagnosticsOpen;
-    byId('diagnostics-button').setAttribute(
-      'aria-expanded',
-      String(diagnosticsOpen)
-    );
     if (!diagnosticsOpen) return;
+    var progress = byId('diagnostics-progress');
+    progress.textContent =
+      hardwareMessage ||
+      (data.checkingHardware ? 'Az eszközök ellenőrzése folyamatban van…' : '');
+    progress.hidden = !progress.textContent;
+    var list = byId('diagnostics');
     var rows = [
       ['Háttéraktivitás', data.activity],
       ['Olvasó indítási feltétele', data.readerGate],
@@ -200,7 +203,6 @@
       rows.push(['PulseAudio próba', hardware.pulse]);
       rows.push(['Python 3 (az 1.0.1 régi olvasója)', hardware.python]);
     }
-    if (data.checkingHardware) rows.push(['Eszközpróba', 'Folyamatban']);
     if (data.previous)
       rows.push([
         'Előző szolgáltatáspéldány',
@@ -210,16 +212,47 @@
           ' · ' +
           describe(data.previous.background)
       ]);
-    list.textContent = '';
+    var signature = JSON.stringify(rows);
+    if (signature === diagnosticsRows) return;
+    diagnosticsRows = signature;
+    var scroll = byId('diagnostics-scroll');
+    var offset = scroll.scrollTop;
+    var fragment = document.createDocumentFragment();
     rows.forEach(function (row) {
       var title = document.createElement('dt'),
         value = document.createElement('dd');
       title.textContent = row[0];
       value.textContent = describe(row[1]);
-      list.appendChild(title);
-      list.appendChild(value);
+      fragment.appendChild(title);
+      fragment.appendChild(value);
     });
+    list.textContent = '';
+    list.appendChild(fragment);
+    scroll.scrollTop = offset;
   }
+
+  function openDiagnostics(button) {
+    diagnosticsOpener = button;
+    diagnosticsOpen = true;
+    hardwareMessage =
+      button.dataset.command === 'hardware'
+        ? 'Az eszközök ellenőrzése folyamatban van…'
+        : '';
+    byId('diagnostics-view').hidden = false;
+    byId('diagnostics-back').focus();
+    byId('main-view').setAttribute('aria-hidden', 'true');
+    renderDiagnostics();
+    byId('diagnostics-scroll').scrollTop = 0;
+  }
+
+  function closeDiagnostics() {
+    diagnosticsOpen = false;
+    byId('diagnostics-view').hidden = true;
+    byId('main-view').removeAttribute('aria-hidden');
+    diagnosticsOpener.focus();
+  }
+
+  byId('diagnostics-back').addEventListener('click', closeDiagnostics);
 
   function render() {
     var toggle = byId('toggle');
@@ -326,13 +359,17 @@
       case 'probe':
         return request('probeForeground').then(apply);
       case 'hardware':
-        diagnosticsOpen = true;
-        renderDiagnostics();
-        return request('probeHardware').then(apply);
-      case 'diagnostics':
-        diagnosticsOpen = !diagnosticsOpen;
-        renderDiagnostics();
-        return;
+        return request('probeHardware').then(
+          function (state) {
+            hardwareMessage = '';
+            apply(state);
+          },
+          function () {
+            hardwareMessage =
+              'Az eszközök ellenőrzése sikertelen. A korábbi eredmények továbbra is láthatók.';
+            renderDiagnostics();
+          }
+        );
       case 'import':
         return request(feedback.importInfo ? 'closeImport' : 'openImport').then(
           apply
@@ -370,10 +407,15 @@
 
   document.addEventListener('click', function (event) {
     var button = event.target.closest('button[data-command]');
-    if (button)
-      enqueue(function () {
-        return command(button);
-      });
+    if (!button || diagnosticsOpen) return;
+    var kind = button.dataset.command;
+    if (kind === 'hardware' || kind === 'diagnostics') {
+      openDiagnostics(button);
+      if (kind === 'diagnostics') return;
+    }
+    enqueue(function () {
+      return command(button);
+    });
   });
 
   document.addEventListener('keydown', function (event) {
@@ -386,6 +428,26 @@
         .then(function () {
           navigationPending = false;
         });
+    }
+    if (diagnosticsOpen) {
+      if (
+        keyCode === 461 ||
+        keyCode === 27 ||
+        event.key === 'GoBack' ||
+        event.key === 'BrowserBack'
+      ) {
+        event.preventDefault();
+        closeDiagnostics();
+      } else if (keyCode === 38 || keyCode === 40) {
+        event.preventDefault();
+        var scroll = byId('diagnostics-scroll');
+        var step = Math.max(44, Math.round(scroll.clientHeight * 0.14));
+        scroll.scrollTop += keyCode === 38 ? -step : step;
+      } else if (keyCode === 9) {
+        event.preventDefault();
+        byId('diagnostics-back').focus();
+      }
+      return;
     }
     if (keyCode === 461 || keyCode === 27) {
       if (feedback.importInfo) {
@@ -404,7 +466,7 @@
     var target = null,
       best = Infinity;
     Array.prototype.forEach.call(
-      document.querySelectorAll('button'),
+      document.querySelectorAll('#main-view button'),
       function (button) {
         if (button === current) return;
         var box = button.getBoundingClientRect();

@@ -123,3 +123,48 @@ button[aria-pressed='true'] {
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+#main-view[aria-hidden='true'] {
+  visibility: hidden;
+}
+
+#diagnostics-view {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: #101a2a;
+}
+
+.diagnostics-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  padding: 3vh 5vw 2vh;
+  border-bottom: 1px solid #415774;
+}
+
+#diagnostics-scroll {
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  padding: 1rem 5vw 3vh;
+}
+
+#diagnostics-scroll .diagnostics {
+  gap: 0.75rem 1rem;
+  margin: 0;
+}
+
+#diagnostics-progress {
+  margin: 0 0 0.9rem;
+}
+
+@media (max-width: 600px) {
+  .diagnostics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

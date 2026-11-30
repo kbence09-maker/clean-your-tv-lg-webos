@@ -12,7 +12,7 @@
     <script src="app.js" defer></script>
   </head>
   <body>
-    <main>
+    <main id="main-view">
       <header>
         <h1>Samsung Sound Feedback</h1>
         <p id="status" role="status">Kapcsolódás a hangszolgáltatáshoz…</p>
@@ -54,12 +54,17 @@
         <div class="controls">
           <button data-command="pair">SSAP-párosítás</button>
           <button data-command="probe">Előtér lekérdezése</button>
-          <button data-command="hardware">Eszközök ellenőrzése</button>
+          <button
+            data-command="hardware"
+            aria-haspopup="dialog"
+            aria-controls="diagnostics-view"
+          >
+            Eszközök ellenőrzése
+          </button>
           <button
             data-command="diagnostics"
-            id="diagnostics-button"
-            aria-expanded="false"
-            aria-controls="diagnostics"
+            aria-haspopup="dialog"
+            aria-controls="diagnostics-view"
           >
             Részletek
           </button>
@@ -67,8 +72,30 @@
         <p id="pair-status">
           A párosításhoz hagyd jóvá a tévén megjelenő kérést.
         </p>
-        <dl id="diagnostics" class="diagnostics" hidden></dl>
       </section>
     </main>
+    <div
+      id="diagnostics-view"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="diagnostics-title"
+      hidden
+    >
+      <header class="diagnostics-header">
+        <div>
+          <h1 id="diagnostics-title">Diagnosztika</h1>
+          <p>Fel és Le: görgetés. Vissza: kilépés.</p>
+        </div>
+        <button type="button" id="diagnostics-back">Vissza</button>
+      </header>
+      <div
+        id="diagnostics-scroll"
+        role="region"
+        aria-label="Diagnosztikai eredmények"
+      >
+        <p id="diagnostics-progress" role="status" hidden></p>
+        <dl id="diagnostics" class="diagnostics"></dl>
+      </div>
+    </div>
   </body>
 </html>
